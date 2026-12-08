@@ -17,10 +17,9 @@ pub fn copy_entry(siv: &mut Cursive, name: &str) {
     }
     drop(password);
     with_state(siv, |state| {
-        state.history.record_pick(name, unix_now());
         let history_error = state
             .history
-            .save()
+            .record_pick(name, unix_now())
             .err()
             .map(|error| format!("{}: {error}", state.history.path().display()));
         state.outcome = Outcome::Copied {
