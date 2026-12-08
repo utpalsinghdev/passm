@@ -1,3 +1,4 @@
+mod search;
 mod store;
 
 fn main() {
