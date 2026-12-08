@@ -22,17 +22,13 @@ user. Never work around it.
 ## The line
 
 ```text
-intake           (opus high)    ACCEPT, maybe rescoped | NEEDS-INFO | REJECT, posted on the issue
-route            (script)       code-review always; + ui-ux-review, ui-design-review on `ui`; + security-review on `security`
-worktree         (script)       factory/<job-id> from origin/<base>
-spec-writer      (opus medium)  spec.md
-builder          (opus medium)  runs the repo's own checks, commits, pushes, opens a draft PR "Closes #<n>"
-reviewers        (routed)       in parallel, wait for all; any CHANGES → the same builder → reviewers again
-  code-review       gpt-6.2-sol high
-  ui-ux-review      sonnet
-  ui-design-review  haiku
-  security-review   opus medium
-approval         (gpt-6.2-sol high)
+intake          ACCEPT, maybe rescoped | NEEDS-INFO | REJECT, posted on the issue
+route           code-review always; + ui-ux-review, ui-design-review on `ui`; + security-review on `security`
+worktree        factory/<job-id> from origin/<base>
+spec-writer     spec.md
+builder         runs the repo's own checks, commits, pushes, opens a draft PR "Closes #<n>"
+reviewers       run in parallel; any CHANGES → another build round → reviewers again
+approval
                  APPROVE  → sync with origin/<base>, push, gh pr merge
                  ESCALATE → PR ready, decision posted on it, label factory:needs-human
 ```
@@ -51,7 +47,7 @@ user's: nothing changes it except the scripts. `factory/jobs/` and
 <repo>/.agents/agents/<agent>/AGENT.md          each agent: cli, model, effort, instructions
 <repo>/factory/config.json                      concurrency, rounds, labels, reviewers, ports
 <repo>/factory/bin/job                          the only writer of job.json
-<repo>/factory/bin/agent                        runs an agent on its own CLI and model
+<repo>/factory/bin/agent                        prepares T3 tasks or runs an agent CLI
 <repo>/factory/jobs/<job-id>/job.json           the job's state
 <repo>/factory/jobs/<job-id>/issue.md           the issue, quoted as data
 <repo>/factory/jobs/<job-id>/intake.md          decision, scope, risk, surfaces
@@ -60,7 +56,7 @@ user's: nothing changes it except the scripts. `factory/jobs/` and
 <repo>/factory/jobs/<job-id>/round-<N>/<reviewer>.md   one per routed reviewer
 <repo>/factory/jobs/<job-id>/decision.md        APPROVE or ESCALATE
 <repo>/factory/jobs/<job-id>/feedback-<k>.md    the user's feedback on an escalated job
-<repo>/factory/jobs/<job-id>/logs/              every agent run's full transcript
+<repo>/factory/jobs/<job-id>/logs/              agent transcripts for CLI runs
 <repo>/.worktrees/<job-id>/                     the job's worktree, on factory/<job-id>
 ```
 
@@ -70,10 +66,13 @@ human, not for you. Your context has to last the whole run.
 
 ## Launching agents
 
-Agents don't run inside your session. Every agent runs through
-`factory/bin/agent`, which reads its `AGENT.md`, starts the right CLI (`claude`
-or `codex`) with the right model and effort, builds the job header from
-`job.json`, logs the transcript and prints one line:
+In T3 Code, use native child tasks for every stage below. Read the
+[T3 runner instructions](t3.md) first. Whenever a stage shows
+`factory/bin/agent <job-id> ...`, use its `--t3-plan` form and launch the
+returned tasks with T3 instead. Do not start the CLI runner from T3.
+
+Outside T3 Code, `factory/bin/agent` runs each role using its Claude or Codex
+CLI. It builds the job header, logs the transcript and prints one line:
 
 ```bash
 factory/bin/agent <job-id> <agent> "<note for this run>"
@@ -85,8 +84,9 @@ Run each one as a **background** shell command (Claude Code: Bash with
 move at once. You are told when it finishes; advance that job then. While
 agents run, don't poll and don't sleep: end your turn with a one-line status.
 
-The builder keeps one session per job, so later rounds resume the same builder.
-Ports are assigned by the script from `config.json`.
+The CLI builder keeps one session per job. T3 builder tasks recover prior work
+from the job's worktree and reports. Both runners use the same port assignments
+from `config.json`.
 
 ## Advancing a job
 
@@ -114,10 +114,11 @@ feedback file (below). Then read `build.md`'s first line:
   and tell the user.
 - `STATUS: BLOCKED`: `factory/bin/job advance <id> needs-human`.
 
-**review.** `factory/bin/agent <id> reviewers`. It runs every routed reviewer
-in parallel, waits for all of them and syncs `job.json`. If a reviewer failed
-to write its file, run the same command again: it only reruns the missing
-ones. When every review is in:
+**review.** `factory/bin/agent <id> reviewers`. Run every missing reviewer in
+parallel. The CLI syncs on return; in T3 run `factory/bin/job sync <id>` after
+all reviewers have finished and their reports are verified. If a reviewer
+failed to write its file, relaunch only the missing reviewers. When every
+review is in:
 
 - all PASS: `factory/bin/job advance <id> approve`, then
   `factory/bin/agent <id> approval`.
@@ -136,7 +137,7 @@ ones. When every review is in:
 A job is done for this run at `merged`, `rejected`, `needs-info` or
 `needs-human`. A person can merge a job's PR by hand at any time; the next
 `factory/bin/job queue` moves it to `merged`. Stop any agent still running for
-it.
+it, using `task_cancel` for T3 children.
 
 ## /factory run
 
