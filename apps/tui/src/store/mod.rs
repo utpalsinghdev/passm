@@ -5,6 +5,7 @@ mod pass;
 use std::path::{Path, PathBuf};
 
 pub use discovery::DiscoveryError;
+pub use listing::ListError;
 pub use pass::DecryptError;
 
 pub struct Store {
@@ -23,7 +24,7 @@ impl Store {
         &self.root
     }
 
-    pub fn entry_names(&self) -> Vec<String> {
+    pub fn entry_names(&self) -> Result<Vec<String>, ListError> {
         listing::entry_names(&self.root)
     }
 

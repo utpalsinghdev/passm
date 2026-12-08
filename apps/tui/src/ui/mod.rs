@@ -13,9 +13,16 @@ use crate::store::Store;
 use state::{Outcome, PickerState};
 
 pub fn run(store: Store, history: History) -> ExitCode {
+    let names = match store.entry_names() {
+        Ok(names) => names,
+        Err(error) => {
+            eprintln!("passm: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
     let mut siv = cursive::default();
     siv.set_theme(Theme::terminal_default());
-    siv.set_user_data(PickerState::new(store, history));
+    siv.set_user_data(PickerState::new(store, history, names));
     picker::show(&mut siv);
     siv.run();
     let outcome = siv

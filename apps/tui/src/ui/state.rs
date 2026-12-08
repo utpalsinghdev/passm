@@ -19,8 +19,7 @@ pub struct PickerState {
 }
 
 impl PickerState {
-    pub fn new(store: Store, history: History) -> Self {
-        let names = store.entry_names();
+    pub fn new(store: Store, history: History, names: Vec<String>) -> Self {
         Self {
             store,
             history,

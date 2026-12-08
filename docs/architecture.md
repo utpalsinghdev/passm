@@ -17,7 +17,7 @@ Dependencies point one way. `ui` uses `store`, `search`, `history` and `clipboar
 
 1. `main` resolves the store with `Store::discover`, passing `PASSWORD_STORE_DIR` and the home directory in. If the store is missing or has no `.gpg-id`, it prints the reason to stderr and exits with status 1 before Cursive starts. See [store.md](store.md).
 2. `main` loads `history.json` with `History::load`. A missing or broken file is empty history. See [history.md](history.md).
-3. `ui::run` lists the entry names once and opens the picker. Each keystroke and each `Ctrl+S` calls `search::rank` with the names, the query, the sort mode and the history records, then fills the list and selects the first row. See [search-and-ranking.md](search-and-ranking.md).
+3. `ui::run` lists the entry names once. If a folder can't be read, it prints the folder and the reason to stderr and exits with status 1. Otherwise it opens the picker. Each keystroke and each `Ctrl+S` calls `search::rank` with the names, the query, the sort mode and the history records, then fills the list and selects the first row. See [search-and-ranking.md](search-and-ranking.md).
 4. `Enter` runs `ui::copy::copy_entry`. It asks the store to decrypt the entry, passes the password to `clipboard::copy`, records the pick, saves history, and quits Cursive. Any failure opens an error dialog and leaves history alone. See [clipboard.md](clipboard.md).
 5. After Cursive exits, `ui::run` prints which entry was copied (never the password) and returns status 0.
 
