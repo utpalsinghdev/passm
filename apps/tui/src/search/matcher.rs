@@ -1,6 +1,13 @@
 use frizbee::{CaseMatching, Config, Matcher};
 
-pub fn match_scores(query: &str, names: &[String]) -> Vec<(usize, u16)> {
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub struct MatchRank {
+    contiguous: bool,
+    score: u16,
+}
+
+pub fn match_scores(query: &str, names: &[String]) -> Vec<(usize, MatchRank)> {
+    let lowered_query = query.to_lowercase();
     let config = Config::default()
         .casing(CaseMatching::Ignore)
         .max_typos(Some(0));
@@ -8,7 +15,14 @@ pub fn match_scores(query: &str, names: &[String]) -> Vec<(usize, u16)> {
     matcher
         .match_list(names)
         .into_iter()
-        .map(|found| (found.index as usize, found.score))
+        .map(|found| {
+            let index = found.index as usize;
+            let rank = MatchRank {
+                contiguous: names[index].to_lowercase().contains(&lowered_query),
+                score: found.score,
+            };
+            (index, rank)
+        })
         .collect()
 }
 
@@ -59,9 +73,15 @@ mod tests {
 
     #[test]
     fn contiguous_match_outranks_a_scattered_one() {
-        let names = names(&["mail/gaming-site", "mail/legit"]);
+        let names = names(&[
+            "mail/gaming-site",
+            "mail/legit",
+            "go/indigo-tracker",
+            "work/git",
+        ]);
         let scores = match_scores("git", &names);
-        let score_of = |wanted: usize| scores.iter().find(|(index, _)| *index == wanted).unwrap().1;
-        assert!(score_of(1) > score_of(0));
+        let rank_of = |wanted: usize| scores.iter().find(|(index, _)| *index == wanted).unwrap().1;
+        assert!(rank_of(1) > rank_of(0));
+        assert!(rank_of(3) > rank_of(2));
     }
 }

@@ -11,7 +11,9 @@ The `search` module decides which entries are visible and in what order. It take
 
 The query is matched against the full entry path, not only the last segment. Folder names count too: `wrk/gh` matches `work/github`. Entries that don't match are hidden.
 
-frizbee scores each match with a Smith-Waterman alignment. Matched letters add to the score, gaps between them cost points, and matches at the start of the name or after a delimiter like `/` or `-` get a bonus. As a result, a contiguous match such as `git` in `mail/legit` scores higher than the scattered `g…i…t` in `mail/gaming-site`, and an exact match scores highest. passm uses the score as frizbee returns it.
+frizbee scores each match with a Smith-Waterman alignment. Matched letters add to the score, gaps between them cost points, and matches at the start of the name or after a delimiter like `/` or `-` get a bonus. Usually this means a contiguous match such as `git` in `mail/legit` scores higher than the scattered `g…i…t` in `mail/gaming-site`, and an exact match scores highest.
+
+The bonuses can make a scattered match tie with a contiguous one. `git` scores 52 on both `go/indigo-tracker`, where `g` starts the name, and `work/git`. Frecency breaks ties, so history alone could put the scattered entry first. To prevent that, `match_scores` also records whether the query appears as one contiguous piece of the name, ignoring case. A contiguous match always ranks above a scattered one, and the frizbee score orders entries within each group.
 
 ## Frecency
 
@@ -37,7 +39,7 @@ Entries without a history record have no frecency. They always come after every 
 In **smart** mode, which is the default:
 
 - With an empty query, every entry is shown. Entries with history come first, by frecency from high to low. Entries without history follow in alphabetical order.
-- With a query, only matching entries are shown, ordered by frizbee score from high to low, then frecency, then name.
+- With a query, only matching entries are shown. Contiguous matches come before scattered ones. Within each group, entries are ordered by frizbee score from high to low, then frecency, then name.
 
 The picker selects the first row after every change, so `Enter` with an empty query copies the most-used entry.
 

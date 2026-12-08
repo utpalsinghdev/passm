@@ -1,7 +1,7 @@
 use std::cmp::Ordering;
 
 use super::frecency::frecency;
-use super::matcher::match_scores;
+use super::matcher::{match_scores, MatchRank};
 use crate::history::UsageRecords;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -35,8 +35,10 @@ pub fn rank(
     now: u64,
 ) -> Vec<usize> {
     let query = query.trim();
-    let scored: Vec<(usize, u16)> = if query.is_empty() {
-        (0..names.len()).map(|index| (index, 0)).collect()
+    let scored: Vec<(usize, MatchRank)> = if query.is_empty() {
+        (0..names.len())
+            .map(|index| (index, MatchRank::default()))
+            .collect()
     } else {
         match_scores(query, names)
     };
@@ -156,6 +158,20 @@ mod tests {
         assert_eq!(
             ranked(&list, "git", SortMode::Smart, &records),
             vec!["mail/legit", "mail/gaming-site"]
+        );
+    }
+
+    #[test]
+    fn contiguous_match_outranks_a_favourite_scattered_one() {
+        let list = ["go/indigo-tracker", "work/git", "bank"];
+        assert_eq!(
+            ranked(&list, "git", SortMode::Smart, &UsageRecords::new()),
+            vec!["work/git", "go/indigo-tracker"]
+        );
+        let records = usage(&[("go/indigo-tracker", 30, NOW)]);
+        assert_eq!(
+            ranked(&list, "git", SortMode::Smart, &records),
+            vec!["work/git", "go/indigo-tracker"]
         );
     }
 
