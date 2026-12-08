@@ -1,41 +1,59 @@
+mod actions;
+mod add;
 mod copy;
 mod dialog;
 mod entry_list;
 mod header;
 mod hints;
+mod manage;
 mod picker;
+mod recovery;
+mod responsive;
 mod selected;
+mod setup;
 mod state;
 mod text;
 
-use std::process::ExitCode;
-
-use cursive::theme::Theme;
-use cursive::Cursive;
-
 use crate::history::History;
 use crate::store::Store;
-use state::{Outcome, PickerState};
+use cursive::theme::{BaseColor, Color, PaletteColor, Theme};
+use cursive::Cursive;
+use state::{ExternalTask, Outcome, PickerState};
+use std::process::ExitCode;
 
 pub fn run(store: Store, history: History) -> ExitCode {
-    let names = match store.entry_names() {
-        Ok(names) => names,
-        Err(error) => {
-            eprintln!("passm: {error}");
-            return ExitCode::FAILURE;
+    let mut state = PickerState::new(store, history, Vec::new());
+    let mut external_error = None;
+    loop {
+        let mut siv = cursive::default();
+        let mut theme = Theme::terminal_default();
+        theme.palette[PaletteColor::Highlight] = Color::Dark(BaseColor::Cyan);
+        theme.palette[PaletteColor::HighlightInactive] = Color::Dark(BaseColor::Cyan);
+        theme.palette[PaletteColor::HighlightText] = Color::Dark(BaseColor::Black);
+        theme.palette[PaletteColor::TitlePrimary] = Color::Light(BaseColor::Cyan);
+        siv.set_theme(theme);
+        siv.set_user_data(state);
+        picker::show(&mut siv);
+        if !with_state(&mut siv, |state| state.store.is_initialized()) {
+            manage::setup(&mut siv);
+        } else {
+            picker::reload(&mut siv);
         }
-    };
-    let mut siv = cursive::default();
-    siv.set_theme(Theme::terminal_default());
-    siv.set_user_data(PickerState::new(store, history, names));
-    picker::show(&mut siv);
-    siv.run();
-    let outcome = siv
-        .take_user_data::<PickerState>()
-        .map(|state| state.outcome)
-        .unwrap_or(Outcome::Quit);
-    drop(siv);
-    report(outcome)
+        if let Some(error) = external_error.take() {
+            dialog::show(&mut siv, "External tool failed", error);
+        }
+        siv.run();
+        state = siv
+            .take_user_data::<PickerState>()
+            .expect("UI state is installed");
+        drop(siv);
+        let result = match state.pending.take() {
+            Some(ExternalTask::Edit(name)) => crate::editor::edit_entry(&mut state.store, &name),
+            Some(ExternalTask::Git) => crate::editor::open_lazygit(state.store.root()),
+            None => return report(state.outcome),
+        };
+        external_error = result.err();
+    }
 }
 
 fn report(outcome: Outcome) -> ExitCode {
@@ -44,7 +62,7 @@ fn report(outcome: Outcome) -> ExitCode {
         history_error,
     } = outcome
     {
-        println!("Copied the password for {name} to the clipboard.");
+        println!("Copied {name} to the clipboard.");
         if let Some(error) = history_error {
             eprintln!("passm: could not save usage history: {error}");
         }

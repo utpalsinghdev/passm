@@ -50,6 +50,12 @@ On Wayland, `wl-clipboard-rs` adds the `x-kde-passwordManagerHint` type with the
 
 If `WAYLAND_DISPLAY` is set, the holder tries Wayland first. If the compositor doesn't support data-control, so the holder can't take over the clipboard at all, it falls back to X11, which also covers XWayland. Without `WAYLAND_DISPLAY`, it uses X11 directly. If neither works, the holder exits without acknowledging and passm shows "The system clipboard is not available."
 
+## Explicit authenticator import
+
+Opening the Add menu makes a bounded attempt to read a TOTP setup URI from the clipboard. It uses native Wayland or X11 access on Linux and arboard on macOS/Windows; no `xclip` or `wl-paste` executable is needed. Only an `otpauth://totp/` value up to 4096 bytes is offered for import, and the URI field stays masked. The Add menu's suggested name comes from the URI label.
+
+Normal search and selection never read the clipboard. The Add attempt can consume a one-shot clipboard offer. If reading fails or takes too long, Add remains usable and the URI can be pasted manually. At most one import read may remain in flight, so an unresponsive clipboard owner cannot accumulate new reader threads on repeated Add requests.
+
 ## The clipboard isn't cleared
 
 passm doesn't clear the clipboard. On every platform the password stays there until something else is copied. This differs from `pass -c`, which clears it after 45 seconds. Clearing after a delay is planned but not built yet.

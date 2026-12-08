@@ -10,12 +10,20 @@ pub enum Outcome {
     },
 }
 
+pub enum ExternalTask {
+    Edit(String),
+    Git,
+}
+
 pub struct PickerState {
     pub store: Store,
     pub history: History,
     pub names: Vec<String>,
     pub sort: SortMode,
     pub outcome: Outcome,
+    pub folders: bool,
+    pub folder: String,
+    pub pending: Option<ExternalTask>,
 }
 
 impl PickerState {
@@ -26,6 +34,9 @@ impl PickerState {
             names,
             sort: SortMode::default(),
             outcome: Outcome::Quit,
+            folders: false,
+            folder: String::new(),
+            pending: None,
         }
     }
 }
