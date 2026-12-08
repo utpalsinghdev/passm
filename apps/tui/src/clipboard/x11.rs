@@ -19,7 +19,6 @@ x11rb::atom_manager! {
         TARGETS,
         UTF8_STRING,
         TEXT,
-        TEXT_PLAIN: b"text/plain",
         TEXT_PLAIN_UTF8: b"text/plain;charset=utf-8",
         PASSWORD_MANAGER_HINT: b"x-kde-passwordManagerHint",
     }
@@ -88,9 +87,7 @@ fn answer(
         let targets = [
             atoms.TARGETS,
             atoms.UTF8_STRING,
-            AtomEnum::STRING.into(),
             atoms.TEXT,
-            atoms.TEXT_PLAIN,
             atoms.TEXT_PLAIN_UTF8,
             atoms.PASSWORD_MANAGER_HINT,
         ];
@@ -102,7 +99,7 @@ fn answer(
             &targets,
         )?;
         true
-    } else if [atoms.UTF8_STRING, atoms.TEXT, atoms.TEXT_PLAIN_UTF8].contains(&target) {
+    } else if target == atoms.UTF8_STRING || target == atoms.TEXT {
         connection.change_property8(
             PropMode::REPLACE,
             requestor,
@@ -111,12 +108,12 @@ fn answer(
             text.as_bytes(),
         )?;
         true
-    } else if target == u32::from(AtomEnum::STRING) || target == atoms.TEXT_PLAIN {
+    } else if target == atoms.TEXT_PLAIN_UTF8 {
         connection.change_property8(
             PropMode::REPLACE,
             requestor,
             property,
-            AtomEnum::STRING,
+            atoms.TEXT_PLAIN_UTF8,
             text.as_bytes(),
         )?;
         true

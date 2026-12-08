@@ -38,6 +38,10 @@ This matters for programs that offer data only once, such as `wl-copy --paste-on
 
 If the same password is copied twice, the second holder takes over the clipboard, the first one gets the notice and exits, and only one holder is left.
 
+### X11 targets
+
+The X11 holder offers the password as `UTF8_STRING`, `TEXT` and `text/plain;charset=utf-8`, and labels each reply with its UTF-8 type: `UTF8_STRING` for the first two and `text/plain;charset=utf-8` for the third. It doesn't offer `STRING` or plain `text/plain`. X11 clients read `STRING` as Latin-1, so a password such as `café` sent as UTF-8 under that label would paste as different characters while passm reports success. A client that asks for `STRING` anyway gets a refusal instead of the wrong text.
+
 ### Clipboard managers
 
 On Wayland, `wl-clipboard-rs` adds the `x-kde-passwordManagerHint` type with the value `secret`, and the X11 holder offers the same target. KDE's Klipper and other clipboard managers that respect the hint don't keep the password in their history. Managers that ignore the hint still see the password like any other copied text.
