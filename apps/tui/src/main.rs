@@ -1,3 +1,6 @@
+mod store;
+
 fn main() {
-    println!("passm");
+    let store = store::Store::open(store::Store::default_location());
+    println!("{} entries", store.entries().len());
 }
