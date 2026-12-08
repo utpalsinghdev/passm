@@ -60,7 +60,7 @@ with `std::process::Command`. The entry name is its own argument, never part of 
 The password is the first line of the output with its line ending removed. This is the same line `pass -c` copies. passm treats these as failures and shows an error dialog:
 
 - `pass` can't be started (for example it isn't installed).
-- `pass show` exits with a non-zero status. The dialog names the entry and the exit status, and tells the user to run `pass show <name>` in a terminal to see why. passm discards what `pass` and GPG write to stderr, because passm can't be sure that output never contains secret material.
+- `pass show` exits with a non-zero status. The dialog names the entry and the exit status, and tells the user to open the entry with `pass show` in a terminal to see why. The hint never builds a command out of the entry name: a name with spaces, a leading `-` or shell characters would turn a copied command into different arguments, or into something else entirely. The name is shown only as text. passm discards what `pass` and GPG write to stderr, because passm can't be sure that output never contains secret material.
 - The first line is empty, or it isn't valid UTF-8.
 
 The decrypted text stays in memory only until it's handed to the clipboard. It is never shown in the UI or written to disk.

@@ -18,7 +18,7 @@ impl fmt::Display for DecryptError {
             }
             DecryptError::Failed { name, status } => write!(
                 formatter,
-                "Could not decrypt {name}: `pass show` exited with {status}.\n\nRun `pass show {name}` in a terminal to see why."
+                "Could not decrypt {name}: `pass show` exited with {status}.\n\nOpen this entry with `pass show` in a terminal to see why."
             ),
             DecryptError::EmptyPassword(name) => {
                 write!(
@@ -87,6 +87,17 @@ mod tests {
         }
         .to_string();
         assert!(message.contains("work/github") && message.contains("status 2"));
+    }
+
+    #[test]
+    fn failure_message_never_builds_a_command_from_the_name() {
+        let message = DecryptError::Failed {
+            name: "work/team email; rm -rf ~".to_string(),
+            status: "status 2".to_string(),
+        }
+        .to_string();
+        assert!(message.contains("work/team email; rm -rf ~"));
+        assert!(!message.contains("pass show work"));
     }
 
     #[test]
