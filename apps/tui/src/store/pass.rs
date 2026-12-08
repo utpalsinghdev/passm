@@ -5,7 +5,7 @@ use std::process::{Command, Stdio};
 #[derive(Debug)]
 pub enum DecryptError {
     CouldNotRun(String),
-    Failed { name: String, detail: String },
+    Failed { name: String, status: String },
     EmptyPassword(String),
     NotText(String),
 }
@@ -16,12 +16,10 @@ impl fmt::Display for DecryptError {
             DecryptError::CouldNotRun(reason) => {
                 write!(formatter, "Could not run `pass`: {reason}")
             }
-            DecryptError::Failed { name, detail } if detail.is_empty() => {
-                write!(formatter, "`pass show` could not decrypt {name}.")
-            }
-            DecryptError::Failed { name, detail } => {
-                write!(formatter, "`pass show` could not decrypt {name}:\n{detail}")
-            }
+            DecryptError::Failed { name, status } => write!(
+                formatter,
+                "Could not decrypt {name}: `pass show` exited with {status}.\n\nRun `pass show {name}` in a terminal to see why."
+            ),
             DecryptError::EmptyPassword(name) => {
                 write!(
                     formatter,
@@ -43,13 +41,16 @@ pub fn show_password(store_root: &Path, name: &str) -> Result<String, DecryptErr
         .env("PASSWORD_STORE_DIR", store_root)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
+        .stderr(Stdio::null())
         .output()
         .map_err(|error| DecryptError::CouldNotRun(error.to_string()))?;
     if !output.status.success() {
         return Err(DecryptError::Failed {
             name: name.to_string(),
-            detail: String::from_utf8_lossy(&output.stderr).trim().to_string(),
+            status: output
+                .status
+                .code()
+                .map_or("a signal".to_string(), |code| format!("status {code}")),
         });
     }
     first_line(&output.stdout, name)
@@ -76,6 +77,16 @@ mod tests {
         assert_eq!(first_line(b"hunter2\nuser: me\n", "a").unwrap(), "hunter2");
         assert_eq!(first_line(b"hunter2\r\n", "a").unwrap(), "hunter2");
         assert_eq!(first_line(b"hunter2", "a").unwrap(), "hunter2");
+    }
+
+    #[test]
+    fn failure_message_names_the_entry_and_status_only() {
+        let message = DecryptError::Failed {
+            name: "work/github".to_string(),
+            status: "status 2".to_string(),
+        }
+        .to_string();
+        assert!(message.contains("work/github") && message.contains("status 2"));
     }
 
     #[test]
