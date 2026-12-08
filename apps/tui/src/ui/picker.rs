@@ -8,8 +8,10 @@ use cursive::Cursive;
 
 use super::entry_list::EntryList;
 use super::header::Header;
+use super::hints::Hints;
+use super::selected::SelectedName;
 use super::state::PickerState;
-use super::{copy, with_state};
+use super::{copy, dialog, with_state};
 use crate::history::unix_now;
 use crate::search::rank;
 
@@ -19,7 +21,14 @@ const LIST: &str = "picker-list";
 const SCROLL: &str = "picker-scroll";
 const SELECTED: &str = "picker-selected";
 const MESSAGE: &str = "picker-message";
-const FOOTER: &str = "Enter copy   ↑/↓ move   Ctrl+S sort   Esc quit";
+const HINTS: &[&str] = &[
+    "Enter copy",
+    "Esc quit",
+    "↑/↓ move",
+    "Ctrl+S sort",
+    "Ctrl+O full name",
+];
+const FULL_NAME_TITLE: &str = "Full name";
 
 pub fn show(siv: &mut Cursive) {
     let store_path = with_state(siv, |state| state.store.root().display().to_string());
@@ -42,8 +51,8 @@ pub fn show(siv: &mut Cursive) {
         .child(DummyView)
         .child(TextView::new("").with_name(MESSAGE))
         .child(EntryList::new(list).with_name(SCROLL).full_height())
-        .child(TextView::new("").with_name(SELECTED))
-        .child(TextView::new(FOOTER));
+        .child(SelectedName::new().with_name(SELECTED))
+        .child(Hints::new(HINTS));
 
     let mut view = OnEventView::new(layout);
     for key in [Key::Up, Key::Down, Key::PageUp, Key::PageDown] {
@@ -53,6 +62,7 @@ pub fn show(siv: &mut Cursive) {
         with_state(siv, |state| state.sort = state.sort.toggled());
         refresh(siv);
     });
+    view.set_on_pre_event(Event::CtrlChar('o'), show_full_name);
     view.set_on_pre_event(Event::Key(Key::Esc), |siv| siv.quit());
     siv.add_fullscreen_layer(view.full_screen());
     siv.focus_name(QUERY).ok();
@@ -97,15 +107,14 @@ fn refresh(siv: &mut Cursive) {
 }
 
 fn show_selected(siv: &mut Cursive, name: Option<&String>) {
-    let content = match name {
-        Some(name) => {
-            let mut line = StyledString::styled("Selected ", Effect::Bold);
-            line.append_plain(name);
-            line
-        }
-        None => StyledString::new(),
-    };
-    siv.call_on_name(SELECTED, |view: &mut TextView| view.set_content(content));
+    let name = name.cloned();
+    siv.call_on_name(SELECTED, |view: &mut SelectedName| view.set(name));
+}
+
+fn show_full_name(siv: &mut Cursive) {
+    if let Some(name) = selected_name(siv) {
+        dialog::show(siv, FULL_NAME_TITLE, name.to_string());
+    }
 }
 
 fn empty_message(state: &PickerState, query: &str, nothing_shown: bool) -> String {
@@ -119,12 +128,14 @@ fn empty_message(state: &PickerState, query: &str, nothing_shown: bool) -> Strin
 }
 
 fn copy_selected(siv: &mut Cursive) {
-    let selected = siv
-        .call_on_name(LIST, |list: &mut SelectView<String>| list.selection())
-        .flatten();
-    if let Some(name) = selected {
+    if let Some(name) = selected_name(siv) {
         copy::copy_entry(siv, &name);
     }
+}
+
+fn selected_name(siv: &mut Cursive) -> Option<std::sync::Arc<String>> {
+    siv.call_on_name(LIST, |list: &mut SelectView<String>| list.selection())
+        .flatten()
 }
 
 fn move_selection(siv: &mut Cursive, key: Key) {

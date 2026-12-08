@@ -9,7 +9,7 @@ passm is one binary, `passm`, in the `apps/tui` member of the Cargo workspace. T
 | `search` | `src/search/` | Score names with `frizbee` (`matcher.rs`), compute frecency (`frecency.rs`), and order results (`ranking.rs`). |
 | `history` | `src/history.rs` | Load, update and save usage history. It has no matcher code. |
 | `clipboard` | `src/clipboard.rs` | Put text on the system clipboard. It does not import Cursive, the store or search. |
-| `ui` | `src/ui/` | The Cursive picker (`picker.rs`), its header (`header.rs`) and entry list (`entry_list.rs`), row labels (`labels.rs`), name shortening (`shorten.rs`), copy flow (`copy.rs`), error dialog (`dialog.rs`), and picker state (`state.rs`). |
+| `ui` | `src/ui/` | The Cursive picker (`picker.rs`), its header (`header.rs`) and entry list (`entry_list.rs`), row labels (`labels.rs`), selected name (`selected.rs`), key hints (`hints.rs`), name shortening (`shorten.rs`), copy flow (`copy.rs`), error and full-name dialog (`dialog.rs`), and picker state (`state.rs`). |
 
 Dependencies point one way. `ui` uses `store`, `search`, `history` and `clipboard`. `search` reads the `Usage` data type from `history`, but it gets the records as an argument and never reads files. `store`, `history` and `clipboard` don't depend on each other.
 
@@ -23,7 +23,7 @@ Dependencies point one way. `ui` uses `store`, `search`, `history` and `clipboar
 
 ## Picker layout
 
-From top to bottom, the picker shows a one-line header, the Search input, the entry list, a `Selected` line and the key hints. It uses the terminal's own colours, with bold for labels and reverse video for the selected row.
+From top to bottom, the picker shows a one-line header, the Search input, the entry list, the `Selected` name and the key hints. It uses the terminal's own colours, with bold for labels and reverse video for the selected row.
 
 The layout keeps working in narrow terminals:
 
@@ -31,7 +31,9 @@ The layout keeps working in narrow terminals:
 - `ui::entry_list::EntryList` relabels every row each time the list is laid out, using `ui::labels::row_labels`. A name that fits is shown whole. A longer name is shown by path segment: the last segment always stays, folders are added from the end while they fit, and skipped folders become `…` (`…/identity-provider/admin-eu`). The end of a path is usually what tells similar entries apart.
 - When two rows would still look the same, `row_labels` finds the segment nearest the end where those entries differ, keeps it in both labels and lays them out again. It repeats this until every label differs or there is nothing left to add. `personal/production/services/team-shared/github` and `work/production/services/team-shared/github` become `personal/…/services/team-shared/github` and `work/…/services/team-shared/github` at 38 cells, and two deep paths that differ only in an `eu` or `us` folder keep that folder (`…/eu/…/…rovider-admin-password`). If the kept segments alone are still too wide, the last segment is shortened from its start. Only the rows currently in the list are compared, so filtering can make labels longer again.
 - Shortening measures terminal cells, not characters, and cuts only between grapheme clusters (`ui::shorten`, using `unicode-width` and `unicode-segmentation`, the same crates Cursive lays text out with). A CJK character such as `系` takes two cells, so counting characters would let the terminal clip the end of a name that was meant to stay visible. Cutting inside a cluster would split an accent from its letter.
-- The `Selected` line shows the full name of the selected entry and wraps when it's long, so users can check exactly which entry `Enter` will copy.
+- `ui::selected::SelectedName` shows the full name of the selected entry on at most two lines, so a very long path can't push the list or the key hints off the screen. When the name needs more room, its middle is replaced with `…` and both ends stay (`department/account-mana` … `ity-provider-admin-password`). The row labels above already keep the folder that tells similar entries apart.
+- `Ctrl+O` opens a dialog with the selected entry's full name, which wraps and scrolls like the error dialog, so the exact path is always available before copying. `Esc` or `Enter` closes it. It shows the name only, never the entry's contents.
+- `ui::hints::Hints` draws the key hints and wraps only between hints, never inside one, so `Ctrl+S sort` can't break across two lines. `Enter copy` and `Esc quit` come first, so the two most-used keys stay on the first line.
 - The error dialog shows its title inside the scrollable text rather than in the frame, so a narrow window can't hide it, and the arrow keys scroll to any part of the message that doesn't fit.
 
 ## Where later features plug in

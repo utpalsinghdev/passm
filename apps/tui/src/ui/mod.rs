@@ -2,8 +2,10 @@ mod copy;
 mod dialog;
 mod entry_list;
 mod header;
+mod hints;
 mod labels;
 mod picker;
+mod selected;
 mod shorten;
 mod state;
 

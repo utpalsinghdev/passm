@@ -5,7 +5,7 @@ use cursive::utils::markup::StyledString;
 use cursive::views::{Dialog, OnEventView, TextView};
 use cursive::Cursive;
 
-pub fn error(siv: &mut Cursive, title: &str, message: String) {
+pub fn show(siv: &mut Cursive, title: &str, message: String) {
     let mut text = StyledString::styled(title, Effect::Bold);
     text.append_plain("\n\n");
     text.append_plain(message);
