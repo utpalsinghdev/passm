@@ -6,6 +6,10 @@ pub fn encode(native: &OsStr) -> Option<String> {
         for character in chunk.valid().chars() {
             if character == '\\' {
                 name.push_str("\\\\");
+            } else if character.is_control() {
+                for byte in character.encode_utf8(&mut [0; 4]).bytes() {
+                    name.push_str(&format!("\\x{byte:02x}"));
+                }
             } else {
                 name.push(character);
             }
@@ -79,6 +83,15 @@ mod tests {
         let name = encode(OsStr::new("odd\\x41\\name")).unwrap();
         assert_eq!(name, "odd\\\\x41\\\\name");
         assert_eq!(decode(&name), OsStr::new("odd\\x41\\name"));
+    }
+
+    #[test]
+    fn escapes_control_characters_so_they_never_reach_the_terminal() {
+        let native = OsStr::new("work/\u{1b}]0;x\u{7}\tbank\u{9b}");
+        let name = encode(native).unwrap();
+        assert_eq!(name, "work/\\x1b]0;x\\x07\\x09bank\\xc2\\x9b");
+        assert!(!name.chars().any(char::is_control));
+        assert_eq!(decode(&name), native);
     }
 
     #[cfg(unix)]

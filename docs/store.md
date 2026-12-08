@@ -34,7 +34,7 @@ The requirement asks for a guided setup that picks a GPG key and offers to initi
 - Any file or directory whose name starts with `.` is skipped. That covers `.git/`, `.gpg-id`, and the hidden files other tools leave behind.
 - Directories are followed only when they are real directories. Symbolic links to directories are skipped, so a link loop can't make the walk run forever.
 - A `*.gpg` name counts as an entry only when it is a regular file or a symbolic link to one. Dangling links, links to directories, and special files such as named pipes are skipped, because `pass show` has nothing to decrypt for them.
-- Every name is listed, including names that aren't valid UTF-8. See [Names that aren't UTF-8](#names-that-arent-utf-8).
+- Every name is listed, including names that aren't valid UTF-8. See [Names that aren't UTF-8 or printable](#names-that-arent-utf-8-or-printable).
 - Listing only reads directory entries. It never opens or decrypts a file and never writes to the store.
 
 The names are sorted once after listing so the order is stable.
@@ -47,12 +47,15 @@ passm: could not read the password store at /home/me/.password-store/work: Permi
 
 A partial list would hide entries without saying so, and the empty-store message would tell the user to add passwords when the real problem is access. So passm keeps the empty-store message for a store that was listed successfully and has no entries.
 
-## Names that aren't UTF-8
+## Names that aren't UTF-8 or printable
 
-On Unix a file name is any sequence of bytes, so a store can hold `.gpg` files or folders whose names aren't valid UTF-8. The picker, the matcher and the history file all work with text, so `store::name::encode` turns the native name into a text name that can always be turned back:
+On Unix a file name is any sequence of bytes, so a store can hold `.gpg` files or folders whose names aren't valid UTF-8, or whose names contain control characters such as escape or tab. The picker, the matcher and the history file all work with text, so `store::name::encode` turns the native name into a text name that can always be turned back:
 
 - Valid UTF-8 text stays as it is, except that each `\` becomes `\\`.
 - Each byte that isn't part of valid UTF-8 becomes `\x` and two lowercase hex digits. A folder named with the Latin-1 byte for `é` shows up as `caf\xe9/bank`.
+- Each control character becomes the same `\x` escape for each of its UTF-8 bytes. A name with an escape character shows up as `work/\x1bbank`.
+
+Escaping control characters keeps them from reaching the terminal raw. A name such as `\x1b]0;…` would otherwise be a terminal command, both in the picker and in the message passm prints after it copies the password, since both show the text name.
 
 Escaping the backslash is what makes the encoding reversible. Without it, the real name `caf\xe9` (with a literal backslash) and the byte name would both read `caf\xe9`. A `\` in the text name always starts an escape, so `store::name::decode` gives back exactly the original bytes. The text name is what the picker shows, what the matcher scores and what `history.json` records. When the user copies an entry, `Store::decrypt_password` decodes the text name and passes the native bytes to `pass show`.
 
