@@ -1,6 +1,6 @@
 use std::collections::{BTreeSet, HashMap};
 
-use super::shorten::{cells, keep_end};
+use super::shorten::{cells, first_difference, keep_end, keep_from};
 
 const GAP: &str = "…";
 
@@ -18,9 +18,31 @@ pub fn row_labels(names: &[&str], width: usize) -> Vec<String> {
             .map(|((name, parts), kept)| label(name, parts, kept, width))
             .collect();
         if !keep_differences(&parts, &labels, &mut kept) {
-            return labels;
+            return show_differences(names, labels, width);
         }
     }
+}
+
+fn show_differences(names: &[&str], mut labels: Vec<String>, width: usize) -> Vec<String> {
+    let mut groups: HashMap<&str, Vec<usize>> = HashMap::new();
+    for (row, label) in labels.iter().enumerate() {
+        groups.entry(label.as_str()).or_default().push(row);
+    }
+    let shortened: Vec<(usize, String)> = groups
+        .into_values()
+        .filter(|rows| rows.len() > 1)
+        .flat_map(|rows| {
+            let group: Vec<&str> = rows.iter().map(|row| names[*row]).collect();
+            rows.into_iter().filter_map(move |row| {
+                first_difference(names[row], &group)
+                    .map(|start| (row, keep_from(names[row], start, width)))
+            })
+        })
+        .collect();
+    for (row, label) in shortened {
+        labels[row] = label;
+    }
+    labels
 }
 
 fn keep_differences(parts: &[Vec<&str>], labels: &[String], kept: &mut [BTreeSet<usize>]) -> bool {
@@ -167,6 +189,26 @@ mod tests {
         assert!(distinct(&labels));
         assert!(labels[0].ends_with("admin-eu") && labels[1].ends_with("admin-us"));
         assert!(labels.iter().all(|label| cells(label) <= 30));
+    }
+
+    #[test]
+    fn keeps_the_differing_text_inside_a_long_basename() {
+        let labels = row_labels(
+            &[
+                "work/customer-identity-provider-production-administrator-credential-password",
+                "work/customer-identity-provider-staging-administrator-credential-password",
+                "bank",
+            ],
+            30,
+        );
+        assert_eq!(
+            labels,
+            vec![
+                "…production-administrator-cre…",
+                "…staging-administrator-creden…",
+                "bank"
+            ]
+        );
     }
 
     #[test]

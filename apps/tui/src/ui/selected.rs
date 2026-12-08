@@ -8,20 +8,31 @@ const MAX_LINES: usize = 2;
 
 pub struct SelectedName {
     name: Option<String>,
+    focus: Option<usize>,
 }
 
 impl SelectedName {
     pub fn new() -> Self {
-        Self { name: None }
+        Self {
+            name: None,
+            focus: None,
+        }
     }
 
-    pub fn set(&mut self, name: Option<String>) {
+    pub fn set(&mut self, name: Option<String>, focus: Option<usize>) {
         self.name = name;
+        self.focus = focus;
     }
 
     fn lines(&self, width: usize) -> Vec<String> {
         self.name.as_deref().map_or_else(Vec::new, |name| {
-            fit_lines(name, width.saturating_sub(LABEL.len()), width, MAX_LINES)
+            fit_lines(
+                name,
+                self.focus,
+                width.saturating_sub(LABEL.len()),
+                width,
+                MAX_LINES,
+            )
         })
     }
 }
