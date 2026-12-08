@@ -30,7 +30,6 @@ dependencies = [
  "parking_lot",
  "percent-encoding",
  "windows-sys 0.61.2",
- "wl-clipboard-rs",
  "x11rb",
 ]
 
@@ -752,6 +751,8 @@ dependencies = [
  "tempfile",
  "unicode-segmentation",
  "unicode-width 0.2.3",
+ "wl-clipboard-rs",
+ "x11rb",
 ]
 
 [[package]]

@@ -8,7 +8,7 @@ passm is one binary, `passm`, in the `apps/tui` member of the Cargo workspace. T
 | `store` | `src/store/` | Find the store (`discovery.rs`), list entry names (`listing.rs`), turn native file names into text names and back (`name.rs`), and decrypt through `pass` (`pass.rs`). |
 | `search` | `src/search/` | Score names with `frizbee` (`matcher.rs`), compute frecency (`frecency.rs`), and order results (`ranking.rs`). |
 | `history` | `src/history.rs` | Load, update and save usage history. It has no matcher code. |
-| `clipboard` | `src/clipboard.rs` | Put text on the system clipboard. It does not import Cursive, the store or search. |
+| `clipboard` | `src/clipboard/` | Put text on the system clipboard: arboard on macOS and Windows, and on Linux a holder process (`holder.rs`) that serves the clipboard through Wayland (`wayland.rs`) or X11 (`x11.rs`). It does not import Cursive, the store or search. |
 | `ui` | `src/ui/` | The Cursive picker (`picker.rs`), its header (`header.rs`) and entry list (`entry_list.rs`), row labels (`labels.rs`), selected name (`selected.rs`), key hints (`hints.rs`), name shortening (`shorten.rs`), copy flow (`copy.rs`), error and full-name dialog (`dialog.rs`), and picker state (`state.rs`). |
 
 Dependencies point one way. `ui` uses `store`, `search`, `history` and `clipboard`. `search` reads the `Usage` data type from `history`, but it gets the records as an argument and never reads files. `store`, `history` and `clipboard` don't depend on each other.

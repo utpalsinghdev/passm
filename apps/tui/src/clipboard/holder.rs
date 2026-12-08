@@ -1,42 +1,19 @@
-use std::process::ExitCode;
+use std::io::{BufRead, Read, Write};
+use std::os::unix::process::CommandExt;
+use std::process::{Child, Command, ExitCode, Stdio};
+use std::time::Duration;
 
-#[cfg(target_os = "linux")]
+use super::{wayland, x11};
+
 const HOLDER_ENV: &str = "PASSM_CLIPBOARD_HOLDER";
+const ACK: &str = "owned";
+const ACK_DEADLINE: Duration = Duration::from_secs(3);
 
-#[cfg(target_os = "linux")]
 pub fn is_holder_process() -> bool {
     std::env::var_os(HOLDER_ENV).is_some_and(|value| value == "1")
 }
 
-#[cfg(not(target_os = "linux"))]
-pub fn is_holder_process() -> bool {
-    false
-}
-
-#[cfg(not(target_os = "linux"))]
 pub fn copy(text: &str) -> Result<(), String> {
-    arboard::Clipboard::new()
-        .and_then(|mut clipboard| clipboard.set_text(text))
-        .map_err(|error| format!("The system clipboard is not available: {error}"))
-}
-
-#[cfg(not(target_os = "linux"))]
-pub fn hold_from_stdin() -> ExitCode {
-    ExitCode::FAILURE
-}
-
-#[cfg(target_os = "linux")]
-const ACK: &str = "owned";
-
-#[cfg(target_os = "linux")]
-const ACK_DEADLINE: std::time::Duration = std::time::Duration::from_secs(3);
-
-#[cfg(target_os = "linux")]
-pub fn copy(text: &str) -> Result<(), String> {
-    use std::io::Write;
-    use std::os::unix::process::CommandExt;
-    use std::process::{Command, Stdio};
-
     let program = std::env::current_exe()
         .map_err(|error| format!("Could not find the passm program: {error}"))?;
     let mut holder = Command::new(program)
@@ -64,10 +41,7 @@ pub fn copy(text: &str) -> Result<(), String> {
     handed_over
 }
 
-#[cfg(target_os = "linux")]
-fn wait_for_ownership(holder: &mut std::process::Child) -> Result<(), String> {
-    use std::io::BufRead;
-
+fn wait_for_ownership(holder: &mut Child) -> Result<(), String> {
     let output = holder
         .stdout
         .take()
@@ -85,41 +59,24 @@ fn wait_for_ownership(holder: &mut std::process::Child) -> Result<(), String> {
     }
 }
 
-#[cfg(target_os = "linux")]
 pub fn hold_from_stdin() -> ExitCode {
-    use arboard::SetExtLinux;
-    use std::io::{Read, Write};
-
     let mut text = String::new();
     if std::io::stdin().read_to_string(&mut text).is_err() {
         return ExitCode::FAILURE;
     }
-    let Ok(mut clipboard) = arboard::Clipboard::new() else {
-        return ExitCode::FAILURE;
-    };
-    if clipboard
-        .set()
-        .exclude_from_history()
-        .text(text.as_str())
-        .is_err()
-        || !still_holds(&mut clipboard, &text)
-    {
-        return ExitCode::FAILURE;
+    let on_wayland = std::env::var_os("WAYLAND_DISPLAY").is_some();
+    if on_wayland && wayland::hold(&text, acknowledge).is_ok() {
+        return ExitCode::SUCCESS;
     }
-    let mut stdout = std::io::stdout();
-    if writeln!(stdout, "{ACK}")
-        .and_then(|()| stdout.flush())
-        .is_err()
-    {
-        return ExitCode::FAILURE;
+    match x11::hold(&text, acknowledge) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(_) => ExitCode::FAILURE,
     }
-    while still_holds(&mut clipboard, &text) {
-        std::thread::sleep(std::time::Duration::from_secs(1));
-    }
-    ExitCode::SUCCESS
 }
 
-#[cfg(target_os = "linux")]
-fn still_holds(clipboard: &mut arboard::Clipboard, text: &str) -> bool {
-    clipboard.get_text().is_ok_and(|current| current == text)
+fn acknowledge() -> bool {
+    let mut stdout = std::io::stdout();
+    writeln!(stdout, "{ACK}")
+        .and_then(|()| stdout.flush())
+        .is_ok()
 }
