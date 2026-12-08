@@ -41,6 +41,8 @@ In **smart** mode, which is the default:
 - With an empty query, every entry is shown. Entries with history come first, by frecency from high to low. Entries without history follow in alphabetical order.
 - With a query, only matching entries are shown. Contiguous matches come before scattered ones. Within each group, entries are ordered by frizbee score from high to low, then frecency, then name.
 
+The query is matched exactly as typed. passm doesn't trim it, so a space at either end is part of the query: `work/team ` matches `work/team email` but not `work/team-note`. Only a query with no characters at all counts as empty, and a query of spaces matches only names that contain a space. This applies in both sort modes.
+
 The picker selects the first row after every change, so `Enter` with an empty query copies the most-used entry.
 
 ## Alphabetical mode

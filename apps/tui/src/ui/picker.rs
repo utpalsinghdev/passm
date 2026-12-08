@@ -121,7 +121,7 @@ fn empty_message(state: &PickerState, query: &str, nothing_shown: bool) -> Strin
     if state.names.is_empty() {
         "This password store is empty. Add an entry with `pass insert <name>`, then start passm again.".to_string()
     } else if nothing_shown {
-        format!("No entries match \"{}\".", query.trim())
+        format!("No entries match \"{query}\".")
     } else {
         String::new()
     }

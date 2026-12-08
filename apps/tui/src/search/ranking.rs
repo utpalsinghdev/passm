@@ -34,7 +34,6 @@ pub fn rank(
     usage: &UsageRecords,
     now: u64,
 ) -> Vec<usize> {
-    let query = query.trim();
     let scored: Vec<(usize, MatchRank)> = if query.is_empty() {
         (0..names.len())
             .map(|index| (index, MatchRank::default()))
@@ -202,6 +201,21 @@ mod tests {
             ranked(&list, "gh", SortMode::Alphabetical, &records),
             vec!["home/gh-notes", "work/github"]
         );
+    }
+
+    #[test]
+    fn spaces_in_the_query_are_matched_in_both_modes() {
+        let list = ["work/team email", "work/team-note"];
+        for mode in [SortMode::Smart, SortMode::Alphabetical] {
+            assert_eq!(
+                ranked(&list, "work/team ", mode, &UsageRecords::new()),
+                vec!["work/team email"]
+            );
+            assert_eq!(
+                ranked(&list, " ", mode, &UsageRecords::new()),
+                vec!["work/team email"]
+            );
+        }
     }
 
     #[test]
