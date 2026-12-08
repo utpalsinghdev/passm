@@ -2,6 +2,8 @@ use std::ffi::OsString;
 use std::fmt;
 use std::path::PathBuf;
 
+use super::name::printable_path;
+
 #[derive(Debug, PartialEq, Eq)]
 pub enum DiscoveryError {
     NoHomeDirectory,
@@ -19,12 +21,12 @@ impl fmt::Display for DiscoveryError {
             DiscoveryError::Missing(path) => write!(
                 formatter,
                 "no password store found at {}. Run `pass init <gpg-id>` to create one, then start passm again.",
-                path.display()
+                printable_path(path)
             ),
             DiscoveryError::NotInitialized(path) => write!(
                 formatter,
                 "{} has no .gpg-id file, so it is not an initialized password store. Run `pass init <gpg-id>` to set it up, then start passm again.",
-                path.display()
+                printable_path(path)
             ),
         }
     }
@@ -103,6 +105,19 @@ mod tests {
             find_initialized(Some(dir.path().into()), None),
             Ok(dir.path().to_path_buf())
         );
+    }
+
+    #[test]
+    fn messages_escape_control_characters_in_the_path() {
+        let path = PathBuf::from("/tmp/st\u{1b}]0;x\u{7}ore");
+        for error in [
+            DiscoveryError::Missing(path.clone()),
+            DiscoveryError::NotInitialized(path),
+        ] {
+            let message = error.to_string();
+            assert!(message.contains("/tmp/st\\x1b]0;x\\x07ore"));
+            assert!(!message.chars().any(char::is_control));
+        }
     }
 
     #[test]

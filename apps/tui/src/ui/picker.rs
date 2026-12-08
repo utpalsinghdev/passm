@@ -15,6 +15,7 @@ use super::state::PickerState;
 use super::{copy, dialog, with_state};
 use crate::history::unix_now;
 use crate::search::rank;
+use crate::store::printable_path;
 
 const HEADER: &str = "picker-header";
 const QUERY: &str = "picker-query";
@@ -32,7 +33,7 @@ const HINTS: &[&str] = &[
 const FULL_NAME_TITLE: &str = "Full name";
 
 pub fn show(siv: &mut Cursive) {
-    let store_path = with_state(siv, |state| state.store.root().display().to_string());
+    let store_path = with_state(siv, |state| printable_path(state.store.root()));
     let query = LinearLayout::horizontal()
         .child(TextView::new(StyledString::styled("Search ", Effect::Bold)))
         .child(

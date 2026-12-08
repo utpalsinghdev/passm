@@ -57,6 +57,8 @@ On Unix a file name is any sequence of bytes, so a store can hold `.gpg` files o
 
 Escaping control characters keeps them from reaching the terminal raw. A name such as `\x1b]0;…` would otherwise be a terminal command, both in the picker and in the message passm prints after it copies the password, since both show the text name.
 
+Filesystem paths that passm prints get the same escapes through `store::name::printable_path`. That covers the store path in the picker header, the missing or uninitialized store messages at startup, the folder named when listing fails, and the history file named when saving history fails. A folder named `lock\x1b[2J` therefore appears in a listing error as `lock\x1b[2J` text instead of clearing the screen.
+
 Escaping the backslash is what makes the encoding reversible. Without it, the real name `caf\xe9` (with a literal backslash) and the byte name would both read `caf\xe9`. A `\` in the text name always starts an escape, so `store::name::decode` gives back exactly the original bytes. The text name is what the picker shows, what the matcher scores and what `history.json` records. When the user copies an entry, `Store::decrypt_password` decodes the text name and passes the native bytes to `pass show`.
 
 On Windows, file names that aren't valid Unicode are still skipped. Windows names are UTF-16 rather than bytes, so the byte escape above doesn't apply to them.

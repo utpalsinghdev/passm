@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 
 pub use discovery::DiscoveryError;
 pub use listing::ListError;
+pub use name::printable_path;
 pub use pass::DecryptError;
 
 pub struct Store {

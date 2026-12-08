@@ -1,4 +1,5 @@
 use std::ffi::{OsStr, OsString};
+use std::path::Path;
 
 pub fn encode(native: &OsStr) -> Option<String> {
     let mut name = String::new();
@@ -19,6 +20,12 @@ pub fn encode(native: &OsStr) -> Option<String> {
         }
     }
     Some(name)
+}
+
+pub fn printable_path(path: &Path) -> String {
+    encode(path.as_os_str())
+        .or_else(|| encode(OsStr::new(path.to_string_lossy().as_ref())))
+        .unwrap_or_default()
 }
 
 pub fn decode(name: &str) -> OsString {
@@ -92,6 +99,12 @@ mod tests {
         assert_eq!(name, "work/\\x1b]0;x\\x07\\x09bank\\xc2\\x9b");
         assert!(!name.chars().any(char::is_control));
         assert_eq!(decode(&name), native);
+    }
+
+    #[test]
+    fn prints_paths_with_the_same_escapes_as_names() {
+        let path = Path::new("/tmp/store/\u{1b}[31mred\tfolder");
+        assert_eq!(printable_path(path), "/tmp/store/\\x1b[31mred\\x09folder");
     }
 
     #[cfg(unix)]

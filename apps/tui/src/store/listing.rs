@@ -14,7 +14,7 @@ impl fmt::Display for ListError {
         write!(
             formatter,
             "could not read the password store at {}: {}",
-            self.path.display(),
+            name::printable_path(&self.path),
             self.error
         )
     }
@@ -118,6 +118,23 @@ mod tests {
         std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o700)).unwrap();
         let message = result.unwrap_err().to_string();
         assert!(message.contains(&locked.display().to_string()));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn escapes_control_characters_in_the_folder_it_reports() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let root = tempfile::tempdir().unwrap();
+        let locked = root.path().join("lock\u{1b}[2J\ted");
+        std::fs::create_dir(&locked).unwrap();
+        std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o000)).unwrap();
+
+        let result = entry_names(root.path());
+        std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o700)).unwrap();
+        let message = result.unwrap_err().to_string();
+        assert!(message.contains("lock\\x1b[2J\\x09ed"));
+        assert!(!message.chars().any(char::is_control));
     }
 
     #[cfg(unix)]
