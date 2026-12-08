@@ -25,6 +25,8 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all -- --check
 ```
 
+`.github/workflows/ci.yml` runs the same four commands on pull requests and on pushes to `main`. When you change `install.sh`, also run `sh -n install.sh`. [docs/release.md](docs/release.md) explains how to cut a release.
+
 Source files under `apps/tui/src` must not contain comments or doc comments. Put explanations in `docs/`.
 
 ## Software factory
