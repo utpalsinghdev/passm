@@ -1,34 +1,28 @@
 use cursive::event::{Event, EventResult, Key};
-use cursive::theme::{BaseColor, Color, Effect, Style};
-use cursive::traits::{Nameable, Resizable, Scrollable};
+use cursive::theme::Effect;
+use cursive::traits::{Nameable, Resizable};
 use cursive::utils::markup::StyledString;
 use cursive::view::View;
-use cursive::views::{
-    DummyView, EditView, LinearLayout, NamedView, OnEventView, ScrollView, SelectView, TextView,
-};
+use cursive::views::{DummyView, EditView, LinearLayout, OnEventView, SelectView, TextView};
 use cursive::Cursive;
 
+use super::entry_list::EntryList;
+use super::header::Header;
 use super::state::PickerState;
 use super::{copy, with_state};
 use crate::history::unix_now;
 use crate::search::rank;
 
+const HEADER: &str = "picker-header";
 const QUERY: &str = "picker-query";
 const LIST: &str = "picker-list";
 const SCROLL: &str = "picker-scroll";
-const STATUS: &str = "picker-status";
+const SELECTED: &str = "picker-selected";
 const MESSAGE: &str = "picker-message";
-const FOOTER: &str = "Enter copy password   ↑/↓ move   Ctrl+S sort   Esc quit";
-
-type EntryScroll = ScrollView<NamedView<SelectView<String>>>;
+const FOOTER: &str = "Enter copy   ↑/↓ move   Ctrl+S sort   Esc quit";
 
 pub fn show(siv: &mut Cursive) {
     let store_path = with_state(siv, |state| state.store.root().display().to_string());
-    let mut title = StyledString::styled("passm  ", Effect::Bold);
-    title.append_styled(store_path, dim());
-    let header = LinearLayout::horizontal()
-        .child(TextView::new(title).full_width())
-        .child(TextView::new("").with_name(STATUS));
     let query = LinearLayout::horizontal()
         .child(TextView::new(StyledString::styled("Search ", Effect::Bold)))
         .child(
@@ -39,18 +33,17 @@ pub fn show(siv: &mut Cursive) {
                 .full_width(),
         );
     let list = SelectView::<String>::new()
+        .on_select(|siv, name: &String| show_selected(siv, Some(name)))
         .on_submit(|siv, name: &String| copy::copy_entry(siv, name))
-        .with_name(LIST)
-        .scrollable()
-        .with_name(SCROLL)
-        .full_height();
+        .with_name(LIST);
     let layout = LinearLayout::vertical()
-        .child(header)
+        .child(Header::new(store_path).with_name(HEADER))
         .child(query)
         .child(DummyView)
         .child(TextView::new("").with_name(MESSAGE))
-        .child(list)
-        .child(TextView::new(StyledString::styled(FOOTER, dim())));
+        .child(EntryList::new(list).with_name(SCROLL).full_height())
+        .child(TextView::new("").with_name(SELECTED))
+        .child(TextView::new(FOOTER));
 
     let mut view = OnEventView::new(layout);
     for key in [Key::Up, Key::Down, Key::PageUp, Key::PageDown] {
@@ -83,7 +76,7 @@ fn refresh(siv: &mut Cursive) {
             .map(|index| (state.names[*index].clone(), state.names[*index].clone()))
             .collect();
         let status = format!(
-            "{} of {}   Sort: {}",
+            "{} of {}  Sort: {}",
             rows.len(),
             state.names.len(),
             state.sort.label()
@@ -91,14 +84,28 @@ fn refresh(siv: &mut Cursive) {
         let message = empty_message(state, &query, rows.is_empty());
         (rows, status, message)
     });
-    siv.call_on_name(STATUS, |view: &mut TextView| view.set_content(status));
+    let first = rows.first().map(|(_, name)| name.clone());
+    siv.call_on_name(HEADER, |header: &mut Header| header.set_status(status));
     siv.call_on_name(MESSAGE, |view: &mut TextView| view.set_content(message));
     siv.call_on_name(LIST, |list: &mut SelectView<String>| {
         list.clear();
         list.add_all(rows);
         list.set_selection(0);
     });
-    siv.call_on_name(SCROLL, |scroll: &mut EntryScroll| scroll.scroll_to_top());
+    siv.call_on_name(SCROLL, |scroll: &mut EntryList| scroll.scroll_to_top());
+    show_selected(siv, first.as_ref());
+}
+
+fn show_selected(siv: &mut Cursive, name: Option<&String>) {
+    let content = match name {
+        Some(name) => {
+            let mut line = StyledString::styled("Selected ", Effect::Bold);
+            line.append_plain(name);
+            line
+        }
+        None => StyledString::new(),
+    };
+    siv.call_on_name(SELECTED, |view: &mut TextView| view.set_content(content));
 }
 
 fn empty_message(state: &PickerState, query: &str, nothing_shown: bool) -> String {
@@ -121,14 +128,10 @@ fn copy_selected(siv: &mut Cursive) {
 }
 
 fn move_selection(siv: &mut Cursive, key: Key) {
-    let result = siv.call_on_name(SCROLL, |scroll: &mut EntryScroll| {
+    let result = siv.call_on_name(SCROLL, |scroll: &mut EntryList| {
         scroll.on_event(Event::Key(key))
     });
     if let Some(EventResult::Consumed(Some(callback))) = result {
         callback(siv);
     }
-}
-
-fn dim() -> Style {
-    Style::from(Color::Light(BaseColor::Black))
 }

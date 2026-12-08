@@ -1,6 +1,9 @@
 mod copy;
 mod dialog;
+mod entry_list;
+mod header;
 mod picker;
+mod shorten;
 mod state;
 
 use std::process::ExitCode;
