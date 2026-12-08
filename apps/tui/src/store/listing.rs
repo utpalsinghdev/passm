@@ -1,6 +1,8 @@
 use std::fmt;
 use std::path::{Path, PathBuf};
 
+use super::name;
+
 #[derive(Debug)]
 pub struct ListError {
     path: PathBuf,
@@ -32,7 +34,7 @@ fn collect(dir: &Path, prefix: &str, names: &mut Vec<String>) -> Result<(), List
     };
     for child in std::fs::read_dir(dir).map_err(failed)? {
         let child = child.map_err(failed)?;
-        let Some(file_name) = child.file_name().to_str().map(str::to_owned) else {
+        let Some(file_name) = name::encode(&child.file_name()) else {
             continue;
         };
         if file_name.starts_with('.') {
@@ -116,5 +118,23 @@ mod tests {
         std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o700)).unwrap();
         let message = result.unwrap_err().to_string();
         assert!(message.contains(&locked.display().to_string()));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn lists_names_that_are_not_utf8_under_an_escaped_name() {
+        use std::ffi::OsStr;
+        use std::os::unix::ffi::OsStrExt;
+
+        let root = tempfile::tempdir().unwrap();
+        let folder = root.path().join(OsStr::from_bytes(b"caf\xe9"));
+        std::fs::create_dir(&folder).unwrap();
+        std::fs::write(folder.join("bank.gpg"), "").unwrap();
+        std::fs::write(root.path().join(OsStr::from_bytes(b"\xff.gpg")), "").unwrap();
+        std::fs::write(root.path().join("back\\slash.gpg"), "").unwrap();
+
+        let names = entry_names(root.path()).unwrap();
+        assert_eq!(names, vec!["\\xff", "back\\\\slash", "caf\\xe9/bank"]);
+        assert_eq!(name::decode(&names[2]), OsStr::from_bytes(b"caf\xe9/bank"));
     }
 }

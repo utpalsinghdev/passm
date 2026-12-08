@@ -34,7 +34,7 @@ The requirement asks for a guided setup that picks a GPG key and offers to initi
 - Any file or directory whose name starts with `.` is skipped. That covers `.git/`, `.gpg-id`, and the hidden files other tools leave behind.
 - Directories are followed only when they are real directories. Symbolic links to directories are skipped, so a link loop can't make the walk run forever.
 - A `*.gpg` name counts as an entry only when it is a regular file or a symbolic link to one. Dangling links, links to directories, and special files such as named pipes are skipped, because `pass show` has nothing to decrypt for them.
-- Names that aren't valid UTF-8 are skipped, because they couldn't be passed back to `pass` reliably.
+- Every name is listed, including names that aren't valid UTF-8. See [Names that aren't UTF-8](#names-that-arent-utf-8).
 - Listing only reads directory entries. It never opens or decrypts a file and never writes to the store.
 
 The names are sorted once after listing so the order is stable.
@@ -47,6 +47,17 @@ passm: could not read the password store at /home/me/.password-store/work: Permi
 
 A partial list would hide entries without saying so, and the empty-store message would tell the user to add passwords when the real problem is access. So passm keeps the empty-store message for a store that was listed successfully and has no entries.
 
+## Names that aren't UTF-8
+
+On Unix a file name is any sequence of bytes, so a store can hold `.gpg` files or folders whose names aren't valid UTF-8. The picker, the matcher and the history file all work with text, so `store::name::encode` turns the native name into a text name that can always be turned back:
+
+- Valid UTF-8 text stays as it is, except that each `\` becomes `\\`.
+- Each byte that isn't part of valid UTF-8 becomes `\x` and two lowercase hex digits. A folder named with the Latin-1 byte for `é` shows up as `caf\xe9/bank`.
+
+Escaping the backslash is what makes the encoding reversible. Without it, the real name `caf\xe9` (with a literal backslash) and the byte name would both read `caf\xe9`. A `\` in the text name always starts an escape, so `store::name::decode` gives back exactly the original bytes. The text name is what the picker shows, what the matcher scores and what `history.json` records. When the user copies an entry, `Store::decrypt_password` decodes the text name and passes the native bytes to `pass show`.
+
+On Windows, file names that aren't valid Unicode are still skipped. Windows names are UTF-16 rather than bytes, so the byte escape above doesn't apply to them.
+
 ## Decrypting an entry
 
 passm decrypts only when the user presses `Enter` on an entry. `store::pass::show_password` runs:
@@ -55,7 +66,7 @@ passm decrypts only when the user presses `Enter` on an entry. `store::pass::sho
 pass show -- <name>
 ```
 
-with `std::process::Command`. The entry name is its own argument, never part of a shell string, so a name with spaces, quotes or `;` can't run anything. The `--` stops `pass` from reading a name that starts with `-` as an option. `PASSWORD_STORE_DIR` is set to the store passm discovered, so `pass` and passm always agree on which store is used.
+with `std::process::Command`. The entry name is its own argument, in its native form (see above), never part of a shell string, so a name with spaces, quotes or `;` can't run anything. The `--` stops `pass` from reading a name that starts with `-` as an option. `PASSWORD_STORE_DIR` is set to the store passm discovered, so `pass` and passm always agree on which store is used.
 
 The password is the first line of the output with its line ending removed. This is the same line `pass -c` copies. passm treats these as failures and shows an error dialog:
 

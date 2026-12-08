@@ -5,7 +5,7 @@ passm is one binary, `passm`, in the `apps/tui` member of the Cargo workspace. T
 | Module | File | Responsibility |
 | --- | --- | --- |
 | `main` | `src/main.rs` | Startup only: hand off to the clipboard holder when passm runs as one, discover the store, load history, start the UI. |
-| `store` | `src/store/` | Find the store (`discovery.rs`), list entry names (`listing.rs`), and decrypt through `pass` (`pass.rs`). |
+| `store` | `src/store/` | Find the store (`discovery.rs`), list entry names (`listing.rs`), turn native file names into text names and back (`name.rs`), and decrypt through `pass` (`pass.rs`). |
 | `search` | `src/search/` | Score names with `frizbee` (`matcher.rs`), compute frecency (`frecency.rs`), and order results (`ranking.rs`). |
 | `history` | `src/history.rs` | Load, update and save usage history. It has no matcher code. |
 | `clipboard` | `src/clipboard.rs` | Put text on the system clipboard. It does not import Cursive, the store or search. |

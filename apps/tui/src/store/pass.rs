@@ -1,3 +1,4 @@
+use std::ffi::OsStr;
 use std::fmt;
 use std::path::Path;
 use std::process::{Command, Stdio};
@@ -33,11 +34,15 @@ impl fmt::Display for DecryptError {
     }
 }
 
-pub fn show_password(store_root: &Path, name: &str) -> Result<String, DecryptError> {
+pub fn show_password(
+    store_root: &Path,
+    name: &str,
+    native_name: &OsStr,
+) -> Result<String, DecryptError> {
     let output = Command::new("pass")
         .arg("show")
         .arg("--")
-        .arg(name)
+        .arg(native_name)
         .env("PASSWORD_STORE_DIR", store_root)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

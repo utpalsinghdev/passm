@@ -1,5 +1,6 @@
 mod discovery;
 mod listing;
+mod name;
 mod pass;
 
 use std::path::{Path, PathBuf};
@@ -29,6 +30,6 @@ impl Store {
     }
 
     pub fn decrypt_password(&self, name: &str) -> Result<String, DecryptError> {
-        pass::show_password(&self.root, name)
+        pass::show_password(&self.root, name, &name::decode(name))
     }
 }
