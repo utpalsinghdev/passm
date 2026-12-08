@@ -1,6 +1,6 @@
 use cursive::{Printer, Vec2, View};
 
-use super::shorten::cells;
+use super::text::cells;
 
 const SEPARATOR: &str = "   ";
 

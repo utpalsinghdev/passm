@@ -1,38 +1,26 @@
 use cursive::theme::Effect;
 use cursive::{Printer, Vec2, View};
 
-use super::shorten::fit_lines;
+use super::text::wrap;
 
 const LABEL: &str = "Selected ";
-const MAX_LINES: usize = 2;
 
 pub struct SelectedName {
     name: Option<String>,
-    focus: Option<usize>,
 }
 
 impl SelectedName {
     pub fn new() -> Self {
-        Self {
-            name: None,
-            focus: None,
-        }
+        Self { name: None }
     }
 
-    pub fn set(&mut self, name: Option<String>, focus: Option<usize>) {
+    pub fn set(&mut self, name: Option<String>) {
         self.name = name;
-        self.focus = focus;
     }
 
     fn lines(&self, width: usize) -> Vec<String> {
         self.name.as_deref().map_or_else(Vec::new, |name| {
-            fit_lines(
-                name,
-                self.focus,
-                width.saturating_sub(LABEL.len()),
-                width,
-                MAX_LINES,
-            )
+            wrap(name, width.saturating_sub(LABEL.len()), width)
         })
     }
 }
@@ -52,5 +40,50 @@ impl View for SelectedName {
 
     fn required_size(&mut self, constraint: Vec2) -> Vec2 {
         Vec2::new(constraint.x, self.lines(constraint.x).len())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ui::text::cells;
+
+    fn shown(name: &str, width: usize) -> Vec<String> {
+        let mut view = SelectedName::new();
+        view.set(Some(name.to_string()));
+        view.lines(width)
+    }
+
+    #[test]
+    fn holds_the_full_name_of_long_and_colliding_entries() {
+        let names = [
+            "work/customer-identity-provider-production-backup-administrator-credential-password",
+            "work/customer-identity-provider-staging-backup-administrator-credential-password",
+            "work/customer-identity-provider-production-primary-administrator-credential-password",
+            "work/customer-identity-provider-staging-primary-administrator-credential-password",
+            "production-customer-identity-provider-administrator-credential-password",
+            "staging-customer-identity-provider-administrator-credential-password",
+            &format!("a{}", "x".repeat(70)),
+            &format!("b{}", "x".repeat(70)),
+            &format!("work/a{}", "x".repeat(70)),
+            &format!("work/ba{}", "x".repeat(70)),
+            &format!("{}/admin-eu", "賬戶".repeat(30)),
+        ];
+        for width in [32, 80] {
+            let mut seen = Vec::new();
+            for name in names {
+                let lines = shown(name, width);
+                assert_eq!(lines.concat(), name);
+                assert!(cells(&lines[0]) <= width - LABEL.len());
+                assert!(lines.iter().all(|line| cells(line) <= width));
+                assert!(!seen.contains(&lines));
+                seen.push(lines);
+            }
+        }
+    }
+
+    #[test]
+    fn shows_nothing_without_a_selection() {
+        assert!(SelectedName::new().lines(32).is_empty());
     }
 }

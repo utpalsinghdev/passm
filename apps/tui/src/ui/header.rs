@@ -1,7 +1,7 @@
 use cursive::theme::Effect;
 use cursive::{Printer, Vec2, View};
 
-use super::shorten::{cells, keep_end};
+use super::text::{cells, keep_end};
 
 const TITLE: &str = "passm";
 

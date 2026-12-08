@@ -10,7 +10,6 @@ use super::entry_list::EntryList;
 use super::header::Header;
 use super::hints::Hints;
 use super::selected::SelectedName;
-use super::shorten::first_difference;
 use super::state::PickerState;
 use super::{copy, dialog, with_state};
 use crate::history::unix_now;
@@ -110,14 +109,7 @@ fn refresh(siv: &mut Cursive) {
 
 fn show_selected(siv: &mut Cursive, name: Option<&String>) {
     let name = name.cloned();
-    let focus = name.as_deref().and_then(|name| {
-        siv.call_on_name(LIST, |list: &mut SelectView<String>| {
-            let shown: Vec<&str> = list.iter().map(|(_, other)| other.as_str()).collect();
-            first_difference(name, &shown)
-        })
-        .flatten()
-    });
-    siv.call_on_name(SELECTED, |view: &mut SelectedName| view.set(name, focus));
+    siv.call_on_name(SELECTED, |view: &mut SelectedName| view.set(name));
 }
 
 fn show_full_name(siv: &mut Cursive) {
