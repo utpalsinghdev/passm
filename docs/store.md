@@ -1,0 +1,57 @@
+# Password store
+
+passm works with the store that the standard `pass` tool uses. It reads the directory structure itself and leaves encryption to `pass` and GPG.
+
+## Finding the store
+
+passm follows the same rule as `pass`:
+
+1. If `PASSWORD_STORE_DIR` is set and not empty, that directory is the store.
+2. Otherwise the store is `~/.password-store`.
+
+A directory is a usable store only when it contains a `.gpg-id` file. That is how `pass` itself knows a store has been initialized, and it is the file `pass` needs to know which key to encrypt for.
+
+`store::discovery::resolve_dir` and `find_initialized` take the environment value and the home directory as arguments instead of reading them. That keeps them pure enough to test without changing the process environment.
+
+## When no store is found
+
+If the directory doesn't exist, or exists without `.gpg-id`, passm prints one line to stderr and exits with status 1 before the terminal UI starts:
+
+```text
+passm: no password store found at /home/me/.password-store. Run `pass init <gpg-id>` to create one, then start passm again.
+```
+
+The message always includes the resolved path, so a mistyped `PASSWORD_STORE_DIR` is easy to spot. passm doesn't create the directory or any file: discovery only calls `is_dir` and `is_file`.
+
+### Why passm doesn't set up new stores yet
+
+The requirement asks for a guided setup that picks a GPG key and offers to initialize Git. That flow writes to the user's home directory and talks to GPG, so it needs its own design and review. Until it exists, the safe choice is to point at the command that does the job (`pass init <gpg-id>`) and touch nothing.
+
+## Listing entries
+
+`store::listing::entry_names` walks the store recursively and returns every `*.gpg` file as an entry name: the path relative to the store, joined with `/`, with `.gpg` removed. For example, `work/github.gpg` becomes `work/github`.
+
+- Any file or directory whose name starts with `.` is skipped. That covers `.git/`, `.gpg-id`, and the hidden files other tools leave behind.
+- Directories are followed only when they are real directories. Symbolic links to directories are skipped, so a link loop can't make the walk run forever.
+- Names that aren't valid UTF-8 are skipped, because they couldn't be passed back to `pass` reliably.
+- Listing only reads directory entries. It never opens or decrypts a file and never writes to the store.
+
+The names are sorted once after listing so the order is stable.
+
+## Decrypting an entry
+
+passm decrypts only when the user presses `Enter` on an entry. `store::pass::show_password` runs:
+
+```text
+pass show -- <name>
+```
+
+with `std::process::Command`. The entry name is its own argument, never part of a shell string, so a name with spaces, quotes or `;` can't run anything. The `--` stops `pass` from reading a name that starts with `-` as an option. `PASSWORD_STORE_DIR` is set to the store passm discovered, so `pass` and passm always agree on which store is used.
+
+The password is the first line of the output with its line ending removed. This is the same line `pass -c` copies. passm treats these as failures and shows an error dialog:
+
+- `pass` can't be started (for example it isn't installed).
+- `pass show` exits with a non-zero status. The dialog includes what `pass` wrote to stderr, which is GPG's explanation and never the secret.
+- The first line is empty, or it isn't valid UTF-8.
+
+The decrypted text stays in memory only until it's handed to the clipboard. It is never shown in the UI or written to disk.
