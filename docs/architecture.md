@@ -29,6 +29,7 @@ The layout keeps working in narrow terminals:
 
 - `ui::header::Header` always draws on one line. The count and sort mode (`3 of 3  Sort: smart`) are right-aligned and never shortened. The store path takes the remaining space and is shortened from the start, and the path and the `passm` title are dropped when there is no room for them.
 - `ui::entry_list::EntryList` shortens each row to the list's width every time the list is laid out, keeping the end of the name and putting `…` in front (`…/identity-provider/admin-eu`). The end of an entry path is the part that tells similar entries apart, so two rows never look the same just because the window is narrow.
+- Shortening measures terminal cells, not characters, and cuts only between grapheme clusters (`ui::shorten`, using `unicode-width` and `unicode-segmentation`, the same crates Cursive lays text out with). A CJK character such as `系` takes two cells, so counting characters would let the terminal clip the end of a name that was meant to stay visible. Cutting inside a cluster would split an accent from its letter.
 - The `Selected` line shows the full name of the selected entry and wraps when it's long, so users can check exactly which entry `Enter` will copy.
 - The error dialog shows its title inside the scrollable text rather than in the frame, so a narrow window can't hide it, and the arrow keys scroll to any part of the message that doesn't fit.
 

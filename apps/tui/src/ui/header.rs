@@ -1,7 +1,7 @@
 use cursive::theme::Effect;
 use cursive::{Printer, Vec2, View};
 
-use super::shorten::keep_end;
+use super::shorten::{cells, keep_end};
 
 const TITLE: &str = "passm";
 
@@ -26,7 +26,7 @@ impl Header {
 impl View for Header {
     fn draw(&self, printer: &Printer) {
         let width = printer.size.x;
-        let status_width = self.status.chars().count();
+        let status_width = cells(&self.status);
         printer.print((width.saturating_sub(status_width), 0), &self.status);
         let room = width.saturating_sub(status_width + 2);
         if room < TITLE.len() {
