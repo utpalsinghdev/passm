@@ -1,6 +1,31 @@
 # passm
 
-The repository does not have application code, dependencies, or a dev server yet. A fresh checkout needs no dependency setup. When you add application tooling, document its setup, dev server command, and validation commands here in the same change.
+passm is a terminal password manager for the standard Unix `pass` store, written in Rust with Cursive. The Cargo workspace root is the repository root, and the only member is `apps/tui`, which builds the `passm` binary. `docs/` explains how the app works and why. Read it before changing a module, and update it in the same change.
+
+### Setup
+
+Install the Rust toolchain with [rustup](https://rustup.rs). Cargo fetches the crates on the first build, so a fresh checkout needs no other setup step. At runtime, passm needs `pass` and GPG on `PATH` and an initialized store (`pass init <gpg-id>`).
+
+### Run
+
+```bash
+cargo run -p passm
+```
+
+passm is a terminal app, so there is no dev server. Use `PASSWORD_STORE_DIR` to point it at a test store.
+
+### Validate
+
+Run all four before you commit:
+
+```bash
+cargo build --workspace
+cargo test --workspace
+cargo clippy --workspace --all-targets -- -D warnings
+cargo fmt --all -- --check
+```
+
+Source files under `apps/tui/src` must not contain comments or doc comments. Put explanations in `docs/`.
 
 ## Software factory
 
