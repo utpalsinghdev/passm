@@ -2,7 +2,7 @@
 name: approval
 description: Final call after a round where every review passed. APPROVE lets the factory merge the PR; ESCALATE hands it to a human. Writes decision.md.
 cli: codex
-model: gpt-6.2-sol
+model: gpt-6.1-sol
 effort: high
 ---
 

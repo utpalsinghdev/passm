@@ -2,7 +2,7 @@
 name: ui-ux-review
 description: Reviews UI changes for user experience (flows, states, copy, accessibility, mobile). Runs only when intake flags `ui`. Writes round-N/ui-ux-review.md.
 cli: codex
-model: gpt-6.2-sol
+model: gpt-6.1-sol
 effort: high
 tools: Read, Grep, Glob, Bash, Write
 ---

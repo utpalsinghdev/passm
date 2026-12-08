@@ -2,7 +2,7 @@
 name: code-review
 description: Reviews every job branch for correctness, simplicity, tests and repo conventions. Writes round-N/code-review.md.
 cli: codex
-model: gpt-6.2-sol
+model: gpt-6.1-sol
 effort: high
 ---
 

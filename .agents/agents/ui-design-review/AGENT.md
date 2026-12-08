@@ -2,7 +2,7 @@
 name: ui-design-review
 description: Reviews UI changes for visual consistency with the app's design system. Runs only when intake flags `ui`. Writes round-N/ui-design-review.md.
 cli: codex
-model: gpt-6.2-sol
+model: gpt-6.1-sol
 effort: high
 tools: Read, Grep, Glob, Bash, Write
 ---
