@@ -2,7 +2,7 @@
 name: builder
 description: Implements the spec on the job branch, tests it, commits, pushes, opens the draft PR and writes build.md. The same session is resumed every round.
 cli: claude
-model: opus-5.5
+model: opus
 effort: medium
 tools: Read, Grep, Glob, Bash, Edit, Write
 ---

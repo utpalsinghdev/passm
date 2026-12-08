@@ -2,7 +2,7 @@
 name: intake
 description: First stop for every issue. Decides ACCEPT, NEEDS-INFO or REJECT, sets the scope, rates risk and surfaces, and writes intake.md.
 cli: claude
-model: opus-5.5
+model: opus
 effort: medium
 tools: Read, Grep, Glob, Write
 ---

@@ -2,7 +2,7 @@
 name: security-review
 description: Reviews security-sensitive changes. Runs only when intake flags `security`. Writes round-N/security-review.md.
 cli: claude
-model: opus-5.5
+model: opus
 effort: medium
 tools: Read, Grep, Glob, Bash, Write
 ---

@@ -2,7 +2,7 @@
 name: spec-writer
 description: Turns an accepted issue and intake's scope into spec.md with acceptance criteria anyone can check.
 cli: claude
-model: opus-5.5
+model: opus
 effort: medium
 tools: Read, Grep, Glob, Bash, Write
 ---
