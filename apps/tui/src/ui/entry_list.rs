@@ -2,7 +2,7 @@ use cursive::view::{View, ViewWrapper};
 use cursive::views::{NamedView, ScrollView, SelectView};
 use cursive::{wrap_impl, Vec2};
 
-use super::shorten::keep_end;
+use super::labels::row_labels;
 
 const SCROLLBAR_WIDTH: usize = 2;
 
@@ -29,9 +29,15 @@ impl ViewWrapper for EntryList {
 
     fn wrap_layout(&mut self, size: Vec2) {
         let width = size.x.saturating_sub(SCROLLBAR_WIDTH);
-        for (label, name) in self.scroll.get_inner_mut().get_mut().iter_mut() {
-            *label = keep_end(name, width).into();
+        let mut list = self.scroll.get_inner_mut().get_mut();
+        let labels = {
+            let names: Vec<&str> = list.iter().map(|(_, name)| name.as_str()).collect();
+            row_labels(&names, width)
+        };
+        for ((label, _), text) in list.iter_mut().zip(labels) {
+            *label = text.into();
         }
+        drop(list);
         self.scroll.layout(size);
     }
 }
