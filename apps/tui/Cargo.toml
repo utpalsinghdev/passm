@@ -22,6 +22,9 @@ totp-rs = { version = "6", features = ["otpauth"] }
 tempfile = "3.27.0"
 semver = "1.0"
 
+[target.'cfg(unix)'.dependencies]
+signal-hook = "0.3"
+
 [target.'cfg(target_os = "linux")'.dependencies]
 wl-clipboard-rs = "0.9.5"
 x11rb = "0.13.2"

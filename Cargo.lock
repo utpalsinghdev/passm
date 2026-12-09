@@ -987,6 +987,7 @@ dependencies = [
  "semver",
  "serde",
  "serde_json",
+ "signal-hook",
  "tempfile",
  "totp-rs",
  "unicode-segmentation",

@@ -6,10 +6,12 @@ Run `passm` in an interactive terminal. Set `PASSWORD_STORE_DIR` before launchin
 
 An existing initialized store opens immediately. For a new store:
 
-1. Create a GPG key with `gpg --full-generate-key` if you do not already have one.
-2. Start passm and choose a key in setup, or enter its full fingerprint.
+1. Start passm and choose an existing key in setup, or enter its full fingerprint.
+2. If you need a key, choose **Create GPG key**. The terminal switches to GnuPG’s standard wizard for key type, expiry, identity, and passphrase. Choose a strong passphrase in GnuPG’s pinentry prompt. When the wizard finishes, passm returns to setup with the new key selected; no restart is needed.
 3. Leave Git history enabled if you want local revision recovery.
 4. Choose **Initialize store**.
+
+Canceling or failing key creation returns to setup with the key list refreshed and your previous recipient and Git choice retained. Creating a key does not initialize the store; quitting setup leaves any created key in your GnuPG keyring. Back up your private key securely.
 
 Your private key and passphrase remain managed by GnuPG. Store initialization is a separate choice from installing the application.
 

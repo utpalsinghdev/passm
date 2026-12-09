@@ -15,9 +15,11 @@ A directory is a usable store only when it contains a `.gpg-id` file. That is ho
 
 ## When no store is found
 
-If the directory does not exist or has no `.gpg-id`, passm opens guided setup. Choose an existing secret key, or enter a full GPG fingerprint, and choose whether to initialize Git history. Initialization uses `pass init`; it does not generate a key or replace an initialized store's recipients. Canceling setup does not create a store.
+If the directory does not exist or has no `.gpg-id`, passm opens guided setup. Choose an existing secret key, create one with **Create GPG key**, or enter a full GPG fingerprint, and choose whether to initialize Git history. Initialization uses `pass init`; it does not generate a key or replace an initialized store's recipients. Canceling setup does not create a store.
 
-Create a new secret key outside passm with `gpg --full-generate-key` if none is available. Keep a secure backup of that key. The installer can provide GnuPG, but cannot choose your key identity or passphrase for you.
+The **Create GPG key** action drops the terminal UI before running `gpg --no-batch --pinentry-mode ask --full-generate-key` with inherited terminal input and output. GnuPG collects identity and delegates passphrase entry to pinentry; passm never reads the passphrase or supplies it through arguments, environment, or logs. When available, the current terminal from `tty` is supplied as `GPG_TTY` for terminal pinentry. The wizard uses your GnuPG configuration and lets you choose key type, expiry, and protection; passm does not request an unprotected key.
+
+On Unix, passm handles Ctrl+C while the wizard runs so GnuPG can cancel without terminating passm. After the wizard exits, setup reloads secret keys and selects the newly added primary fingerprint on success. Cancellation or failure shows a message and retains the prior setup choices. No existing keys or recipients are changed by this action, and store initialization remains explicit. A created key remains in the keyring even if you quit setup afterward. Keep a secure backup of that key.
 
 `Store::discover` remains a read-only discovery API. Interactive startup resolves the location and constructs `Store::at` so it can present setup before a usable store exists.
 

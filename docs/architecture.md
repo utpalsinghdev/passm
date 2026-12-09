@@ -18,7 +18,7 @@ The UI depends on these areas; storage, search, and clipboard code do not depend
 
 ## Startup and setup
 
-`main` resolves `PASSWORD_STORE_DIR`, falling back to `~/.password-store`. A missing or uninitialized store opens guided setup rather than exiting with a shell command. Setup lists existing GPG secret keys, accepts a full recipient fingerprint, and offers Git initialization. Nothing creates a secret key automatically. Existing stores open without migration.
+`main` resolves `PASSWORD_STORE_DIR`, falling back to `~/.password-store`. A missing or uninitialized store opens guided setup rather than exiting with a shell command. Setup lists existing GPG secret keys, accepts a full recipient fingerprint, and offers Git initialization. An explicit **Create GPG key** action uses the external-task loop to drop Cursive, run GnuPG's interactive wizard with pinentry-controlled passphrase entry, then rebuild setup and select the new key. Setup retains the recipient and Git choices across cancellation or failure. On Unix, one process-wide conditional SIGINT handler lets Ctrl+C cancel the child wizard without terminating passm. It resumes the default SIGINT action as soon as the child returns, so later operations remain cancellable. Nothing creates a secret key automatically. Existing stores open without migration.
 
 Listing walks names without decrypting entries. Listing failures are shown explicitly rather than passed off as an empty store. The picker reloads names and non-secret type sidecars together after a successful mutation. Search and selection use that in-memory snapshot rather than rereading type files on every keystroke.
 

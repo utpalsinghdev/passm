@@ -16,6 +16,12 @@ pub enum ExternalTask {
     Edit(String),
     Git,
     Update,
+    CreateKey,
+}
+
+pub struct SetupOptions {
+    pub recipient: String,
+    pub git: bool,
 }
 
 pub struct PickerState {
@@ -29,6 +35,7 @@ pub struct PickerState {
     pub folders: bool,
     pub folder: String,
     pub pending: Option<ExternalTask>,
+    pub setup: SetupOptions,
 }
 
 impl PickerState {
@@ -48,6 +55,10 @@ impl PickerState {
             folders: false,
             folder: String::new(),
             pending: None,
+            setup: SetupOptions {
+                recipient: String::new(),
+                git: true,
+            },
         }
     }
 }
