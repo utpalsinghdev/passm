@@ -6,30 +6,90 @@ fail() { printf 'passm install: %s\n' "$*" >&2; exit 1; }
 have() { command -v "$1" >/dev/null 2>&1; }
 usage() {
     cat <<'EOF'
-Usage: sh install.sh [--source] [--version TAG] [--install-dir DIR]
-Installs passm, pass, GnuPG, Git and Vim. Default: checksum-verified release binary.
---source builds from GitHub (main by default), installing build tools and Rust.
+Usage: sh install.sh [--ref BRANCH] [--source] [--version TAG] [--install-dir DIR]
+Installs dependencies, configures PATH, and opens passm in your terminal.
+--ref builds a branch or tag, installing build tools and Rust automatically.
+--source builds main, or the tag selected by --version.
+--no-start skips key setup and launching; --no-path leaves shell files unchanged.
 Environment: PASSM_VERSION, PASSM_INSTALL_DIR (default: $HOME/.local/bin).
-System dependency installation may ask for sudo through your terminal.
+Without source options, installs a checksum-verified published release.
+System dependencies and first-time key setup may need interactive authorization.
 EOF
+}
+
+append_path() {
+    profile=$1
+    if [ ! -f "$profile" ] || ! grep -F -q -- "$path_line" "$profile"; then
+        mkdir -p "${profile%/*}"
+        printf '\n# passm\n%s\n' "$path_line" >> "$profile"
+        printf 'passm install: configured PATH in %s\n' "$profile"
+    fi
+}
+
+configure_path() {
+    if [ "$os" != Darwin ]; then
+        case ":$PATH:" in *":$install_dir:"*) return ;; esac
+    fi
+    shell_dir=$(printf '%s' "$install_dir" | sed "s/'/'\\\\''/g")
+    path_prefix=$shell_dir
+    brew_prefix=
+    if [ "$os" = Darwin ] && have brew; then
+        brew_prefix=$(brew --prefix | sed "s/'/'\\\\''/g")
+        case "$brew_prefix" in
+            /*) path_prefix="$path_prefix:$brew_prefix/bin:$brew_prefix/sbin" ;;
+            *) brew_prefix= ;;
+        esac
+    fi
+    path_line="export PATH='$path_prefix':\"\$PATH\""
+    login_shell=${SHELL:-sh}
+    case "${login_shell##*/}" in
+        zsh) append_path "${ZDOTDIR:-$HOME}/.zshrc" ;;
+        bash)
+            append_path "$HOME/.bashrc"
+            if [ -f "$HOME/.bash_profile" ]; then append_path "$HOME/.bash_profile";
+            elif [ -f "$HOME/.bash_login" ]; then append_path "$HOME/.bash_login";
+            else append_path "$HOME/.profile"; fi ;;
+        fish)
+            path_line="fish_add_path -- '$shell_dir'"
+            if [ -n "$brew_prefix" ]; then
+                path_line="$path_line '$brew_prefix/bin' '$brew_prefix/sbin'"
+            fi
+            append_path "${XDG_CONFIG_HOME:-$HOME/.config}/fish/config.fish" ;;
+        *) append_path "$HOME/.profile" ;;
+    esac
 }
 
 main() {
 source_mode=false
+start=true
+update_path=true
+source_ref=
 tag=${PASSM_VERSION:-}
 install_dir=${PASSM_INSTALL_DIR:-"$HOME/.local/bin"}
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --source) source_mode=true; shift ;;
-        --version|--install-dir)
+        --no-start) start=false; shift ;;
+        --no-path) update_path=false; shift ;;
+        --ref|--version|--install-dir)
             [ "$#" -ge 2 ] && [ -n "$2" ] || fail "$1 needs a value"
-            case "$1" in --version) tag=$2 ;; --install-dir) install_dir=$2 ;; esac
+            case "$1" in
+                --ref) source_ref=$2; source_mode=true ;;
+                --version) tag=$2 ;;
+                --install-dir) install_dir=$2 ;;
+            esac
             shift 2 ;;
         -h|--help) usage; exit 0 ;;
         *) fail "unknown option: $1 (see --help)" ;;
     esac
 done
 case "$install_dir" in /*) ;; *) fail "install directory must be an absolute path" ;; esac
+case "$install_dir" in *:*|*'
+'*) fail "install directory cannot contain a colon or newline" ;; esac
+if [ -n "$source_ref" ]; then
+    [ -z "$tag" ] || fail "choose --ref or --version, not both"
+    case "$source_ref" in -*|*[!a-zA-Z0-9._/-]*) fail "invalid source ref" ;; esac
+fi
 if [ -n "$tag" ]; then
     case "$tag" in v*) ;; *) tag="v$tag" ;; esac
     case "$tag" in *[!a-zA-Z0-9._-]*) fail "invalid release tag: $tag" ;; esac
@@ -73,7 +133,11 @@ install_dependencies() {
             brew_setup=$(mktemp) || fail "could not create a Homebrew installer file"
             trap 'rm -f "$brew_setup"' 0
             curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh -o "$brew_setup" || fail "could not download the Homebrew installer"
-            /bin/bash "$brew_setup" || fail "Homebrew installation did not complete; check its output and rerun"
+            if ( : </dev/tty ) 2>/dev/null; then
+                /bin/bash "$brew_setup" </dev/tty || fail "Homebrew installation did not complete; check its output and rerun"
+            else
+                NONINTERACTIVE=1 /bin/bash "$brew_setup" || fail "Homebrew installation needs an interactive terminal or preauthorized administrator access"
+            fi
             rm -f "$brew_setup"
             trap - 0
             for brew_bin in /opt/homebrew/bin /usr/local/bin; do
@@ -84,7 +148,13 @@ install_dependencies() {
         brew install pass gnupg git vim curl coreutils gzip
         if "$source_mode" && ! xcode-select -p >/dev/null 2>&1; then
             xcode-select --install || true
-            fail "finish installing Apple's Command Line Tools, then rerun with --source."
+            printf 'passm install: finish the Command Line Tools dialog; installation will continue automatically.\n'
+            attempts=0
+            until xcode-select -p >/dev/null 2>&1; do
+                attempts=$((attempts + 1))
+                [ "$attempts" -lt 120 ] || fail "Command Line Tools were not installed within ten minutes; rerun when they are ready"
+                sleep 5
+            done
         fi
     elif have apt-get; then
         as_root apt-get update
@@ -137,7 +207,7 @@ if "$source_mode"; then
         PATH="$HOME/.cargo/bin:$PATH"; export PATH
     fi
     have cargo || fail "Rust installation did not provide cargo on PATH"
-    git clone --depth 1 --branch "${tag:-main}" "$repo.git" "$tmp/source"
+    git clone --depth 1 --branch "${source_ref:-${tag:-main}}" "$repo.git" "$tmp/source"
     (cd "$tmp/source" && unset CARGO_BUILD_TARGET && cargo build --release --locked -p passm --target-dir "$tmp/build")
     binary="$tmp/build/release/passm"
 else
@@ -178,8 +248,23 @@ cp "$binary" "$staged"
 chmod 755 "$staged"
 mv -f "$staged" "$install_dir/passm"
 printf 'passm installed to %s/passm\n' "$install_dir"
-case ":$PATH:" in *":$install_dir:"*) ;; *) printf 'Add this directory to PATH in your shell configuration: %s\n' "$install_dir" ;; esac
-printf 'Run passm to open your store or choose a GPG key for a new one. To create a key, use gpg --full-generate-key.\n'
+if "$update_path"; then configure_path; fi
+PATH="$install_dir:$PATH"; export PATH
+if "$start" && ( : </dev/tty ) 2>/dev/null; then
+    GPG_TTY=$(tty </dev/tty); export GPG_TTY
+    if [ ! -f "${PASSWORD_STORE_DIR:-$HOME/.password-store}/.gpg-id" ]; then
+        gpg --batch --with-colons --list-secret-keys > "$tmp/keys" ||
+            fail "could not inspect GPG keys; installation is complete, but setup could not start"
+        if ! grep -q '^sec:' "$tmp/keys"; then
+            printf 'passm install: no secret key found. GnuPG will ask for your identity and passphrase now.\n'
+            gpg --full-generate-key </dev/tty >/dev/tty 2>&1 ||
+                fail "key setup was cancelled or failed; passm is installed and can be opened later"
+        fi
+    fi
+    "$install_dir/passm" </dev/tty >/dev/tty 2>&1
+else
+    printf 'Installation complete. Run %s/passm in a terminal.\n' "$install_dir"
+fi
 }
 
 main "$@"
