@@ -5,24 +5,36 @@ use super::text::cells;
 const SEPARATOR: &str = "   ";
 
 pub struct Hints {
-    hints: &'static [&'static str],
+    hints: Vec<&'static str>,
 }
 
 impl Hints {
+    pub fn set(&mut self, hints: &'static [&'static str]) {
+        self.hints = hints.to_vec();
+    }
+
+    pub fn set_primary(&mut self, hint: &'static str) {
+        if let Some(first) = self.hints.first_mut() {
+            *first = hint;
+        }
+    }
+
     pub fn new(hints: &'static [&'static str]) -> Self {
-        Self { hints }
+        Self {
+            hints: hints.to_vec(),
+        }
     }
 }
 
 impl View for Hints {
     fn draw(&self, printer: &Printer) {
-        for (row, line) in pack(self.hints, printer.size.x).iter().enumerate() {
+        for (row, line) in pack(&self.hints, printer.size.x).iter().enumerate() {
             printer.print((0, row), line);
         }
     }
 
     fn required_size(&mut self, constraint: Vec2) -> Vec2 {
-        Vec2::new(constraint.x, pack(self.hints, constraint.x).len())
+        Vec2::new(constraint.x, pack(&self.hints, constraint.x).len())
     }
 }
 

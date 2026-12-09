@@ -1,30 +1,39 @@
-use cursive::Cursive;
-
 use super::state::Outcome;
 use super::{dialog, with_state};
 use crate::history::unix_now;
-use crate::store::printable_path;
-
-const ERROR_TITLE: &str = "Could not copy the password";
+use crate::store::{printable_path, EntryKind};
+use cursive::Cursive;
 
 pub fn copy_entry(siv: &mut Cursive, name: &str) {
-    let password = with_state(siv, |state| state.store.decrypt_password(name));
+    if with_state(siv, |a| matches!(a.store.kind(name), EntryKind::File)) {
+        super::manage::export(siv, name);
+        return;
+    }
+    let password = with_state(siv, |a| {
+        if matches!(a.store.kind(name), EntryKind::Password) {
+            return a.store.decrypt_password(name).map_err(|e| e.to_string());
+        }
+        let bytes = a.store.read(name)?;
+        let contents =
+            String::from_utf8(bytes).map_err(|_| "Entry is not UTF-8 text".to_string())?;
+        crate::secrets::totp(&contents)
+    });
     let password = match password {
-        Ok(password) => password,
-        Err(error) => return dialog::show(siv, ERROR_TITLE, error.to_string()),
+        Ok(p) => p,
+        Err(e) => return dialog::show(siv, "Could not copy", e),
     };
-    if let Err(message) = crate::clipboard::copy(&password) {
-        return dialog::show(siv, ERROR_TITLE, message);
+    if let Err(e) = crate::clipboard::copy(&password) {
+        return dialog::show(siv, "Could not copy", e);
     }
     drop(password);
-    with_state(siv, |state| {
-        let history_error = state
+    with_state(siv, |a| {
+        let history_error = a
             .history
             .record_pick(name, unix_now())
             .err()
-            .map(|error| format!("{}: {error}", printable_path(state.history.path())));
-        state.outcome = Outcome::Copied {
-            name: name.to_string(),
+            .map(|e| format!("{}: {e}", printable_path(a.history.path())));
+        a.outcome = Outcome::Copied {
+            name: name.into(),
             history_error,
         };
     });

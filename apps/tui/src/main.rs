@@ -1,6 +1,8 @@
 mod clipboard;
+mod editor;
 mod history;
 mod search;
+mod secrets;
 mod store;
 mod ui;
 
@@ -13,13 +15,15 @@ fn main() -> ExitCode {
     if clipboard::is_holder_process() {
         return clipboard::hold_from_stdin();
     }
-    let store = match Store::discover(std::env::var_os("PASSWORD_STORE_DIR"), dirs::home_dir()) {
-        Ok(store) => store,
-        Err(error) => {
-            eprintln!("passm: {error}");
-            return ExitCode::FAILURE;
-        }
+    let root = std::env::var_os("PASSWORD_STORE_DIR")
+        .filter(|value| !value.is_empty())
+        .map(std::path::PathBuf::from)
+        .or_else(|| dirs::home_dir().map(|home| home.join(".password-store")));
+    let Some(root) = root else {
+        eprintln!("passm: could not find a home directory for the password store.");
+        return ExitCode::FAILURE;
     };
+    let store = Store::at(root);
     let Some(history_path) = History::default_path() else {
         eprintln!("passm: could not find your user data directory to keep usage history.");
         return ExitCode::FAILURE;

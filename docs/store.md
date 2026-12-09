@@ -15,17 +15,11 @@ A directory is a usable store only when it contains a `.gpg-id` file. That is ho
 
 ## When no store is found
 
-If the directory doesn't exist, or exists without `.gpg-id`, passm prints one line to stderr and exits with status 1 before the terminal UI starts:
+If the directory does not exist or has no `.gpg-id`, passm opens guided setup. Choose an existing secret key, or enter a full GPG fingerprint, and choose whether to initialize Git history. Initialization uses `pass init`; it does not generate a key or replace an initialized store's recipients. Canceling setup does not create a store.
 
-```text
-passm: no password store found at /home/me/.password-store. Run `pass init <gpg-id>` to create one, then start passm again.
-```
+Create a new secret key outside passm with `gpg --full-generate-key` if none is available. Keep a secure backup of that key. The installer can provide GnuPG, but cannot choose your key identity or passphrase for you.
 
-The message always includes the resolved path, so a mistyped `PASSWORD_STORE_DIR` is easy to spot. passm doesn't create the directory or any file: discovery only calls `is_dir` and `is_file`.
-
-### Why passm doesn't set up new stores yet
-
-The requirement asks for a guided setup that picks a GPG key and offers to initialize Git. That flow writes to the user's home directory and talks to GPG, so it needs its own design and review. Until it exists, the safe choice is to point at the command that does the job (`pass init <gpg-id>`) and touch nothing.
+`Store::discover` remains a read-only discovery API. Interactive startup resolves the location and constructs `Store::at` so it can present setup before a usable store exists.
 
 ## Listing entries
 
@@ -39,7 +33,7 @@ The requirement asks for a guided setup that picks a GPG key and offers to initi
 
 The names are sorted once after listing so the order is stable.
 
-If any folder in the store can't be read, for example because of its permissions, listing fails. `ui::run` prints the folder and the reason to stderr and exits with status 1 before the picker opens:
+If any folder in the store can't be read, for example because of its permissions, listing fails. The UI shows the folder and the reason rather than silently using a partial list:
 
 ```text
 passm: could not read the password store at /home/me/.password-store/work: Permission denied (os error 13)
@@ -79,4 +73,26 @@ The password is the first line of the output with its line ending removed. This 
 - `pass show` exits with a non-zero status. The dialog names the entry and the exit status, and tells the user to open the entry with `pass show` in a terminal to see why. The hint never builds a command out of the entry name: a name with spaces, a leading `-` or shell characters would turn a copied command into different arguments, or into something else entirely. The name is shown only as text. passm discards what `pass` and GPG write to stderr, because passm can't be sure that output never contains secret material.
 - The first line is empty, or it isn't valid UTF-8.
 
-The decrypted text stays in memory only until it's handed to the clipboard. It is never shown in the UI or written to disk.
+The copy flow keeps decrypted text in memory and never previews it. Explicit editing and export are different: they intentionally create plaintext files, with the protections described below.
+
+## Entry types and mutations
+
+Passwords use standard encrypted `*.gpg` files. passm-created entries also have a non-secret `<entry>.gpg.passm-type` sidecar containing only `password`, `totp`, or `file`. Copy these sidecars with the store to preserve type information. In Git-enabled stores, passm commits sidecar updates separately from the encrypted-entry commit, without including unrelated staged files. History restore keeps the current sidecar type. They contain no password, URI, or file contents and are excluded from the entry list.
+
+Existing entries without a sidecar default to passwords. An authenticator added through passm stores its setup URI encrypted; the picker copies a freshly computed code instead of that URI. Imported files retain their bytes, including binary data, and open an export form instead of going to the clipboard.
+
+Mutations validate entry names, reject traversal, hidden components, and symbolic links along store paths, and pass native names as individual command arguments. Insert and rename refuse an existing destination. These preflight checks are not a transactional lock against another program changing the same store concurrently; avoid simultaneous writes from multiple clients.
+
+Writes use `pass insert --multiline`; binary reads use GPG directly so `pass show` formatting cannot alter file contents. Command stderr is not shown because arbitrary tool output may contain secret data. When a command fails, check your key availability, GPG agent, and store permissions outside passm. If terminal pinentry needs a terminal association, set `GPG_TTY` to the output of `tty` before starting passm.
+
+## Editor and decrypted exports
+
+The clean editor supports `vim`, `vi`, or `nvim`, selected through `PASSM_EDITOR`, then `VISUAL`, then `EDITOR`. The value must be an executable path without arguments. Plugins, user configuration, swap files, backups, persistent undo, modelines, and editor history are disabled. Plaintext is placed in a private temporary directory, using `/dev/shm` on Linux when available. The draft file is owner-only on Unix and removed when the session ends normally. It is not a guarantee against swap, filesystem snapshots, a hostile process running as your user, or abrupt power loss on disk-backed temporary storage.
+
+Export is explicitly decrypted. It creates a new destination with owner-only permissions on Unix and refuses to overwrite an existing path. An imported source file is not removed or encrypted in place; remove it yourself if that is what you need.
+
+## Git recovery
+
+The History action lists commits affecting the selected encrypted entry. Restoring requires confirmation, validates that the selected commit belongs to that entry's history, decrypts its historical encrypted blob, and encrypts the recovered value for the store's current recipients. It does not check out the entire store or expose secret values in the revision list.
+
+Rotation preserves lines after the first password line and changes the local stored value only. It cannot change a website's password. Recovery requires an earlier committed version and the private key capable of decrypting that version. `Ctrl+G` opens LazyGit if it is installed. Standard `pass git init` configures a GPG textconv filter automatically. LazyGit and Git diffs may therefore display plaintext when GPG can decrypt it, including through a cached agent session. passm does not disable your store's Git filters. If you do not want that exposure, remove the store's `diff.gpg.textconv` setting before using an external Git interface.

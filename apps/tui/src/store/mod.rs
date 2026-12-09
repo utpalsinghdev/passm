@@ -1,7 +1,27 @@
 mod discovery;
 mod listing;
 mod name;
+mod operations;
 mod pass;
+mod revisions;
+mod setup;
+pub use setup::list_secret_keys;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EntryKind {
+    Password,
+    Totp,
+    File,
+}
+
+pub struct Revision {
+    pub commit: String,
+    pub summary: String,
+}
+pub struct SecretKey {
+    pub fingerprint: String,
+    pub user_id: String,
+}
 
 use std::path::{Path, PathBuf};
 
@@ -15,6 +35,14 @@ pub struct Store {
 }
 
 impl Store {
+    pub fn at(root: PathBuf) -> Self {
+        Self { root }
+    }
+
+    pub fn is_initialized(&self) -> bool {
+        operations::safe_path(&self.root.join(".gpg-id")).is_ok()
+            && Self::discover(Some(self.root.clone().into_os_string()), None).is_ok()
+    }
     pub fn discover(
         env_value: Option<std::ffi::OsString>,
         home: Option<PathBuf>,
@@ -31,6 +59,8 @@ impl Store {
     }
 
     pub fn decrypt_password(&self, name: &str) -> Result<String, DecryptError> {
+        self.entry_path(name)
+            .map_err(pass::DecryptError::CouldNotRun)?;
         pass::show_password(&self.root, name, &name::decode(name))
     }
 }

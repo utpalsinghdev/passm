@@ -1,3 +1,7 @@
+mod read;
+
+pub use read::read_totp_uri;
+
 #[cfg(target_os = "linux")]
 mod holder;
 #[cfg(target_os = "linux")]

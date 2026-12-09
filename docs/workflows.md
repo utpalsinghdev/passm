@@ -1,0 +1,62 @@
+# Using passm
+
+Run `passm` in an interactive terminal. Set `PASSWORD_STORE_DIR` before launching if your store is not `~/.password-store`.
+
+## First run
+
+An existing initialized store opens immediately. For a new store:
+
+1. Create a GPG key with `gpg --full-generate-key` if you do not already have one.
+2. Start passm and choose a key in setup, or enter its full fingerprint.
+3. Leave Git history enabled if you want local revision recovery.
+4. Choose **Initialize store**.
+
+Your private key and passphrase remain managed by GnuPG. Store initialization is a separate choice from installing the application.
+
+## Find and copy
+
+The default view lists all entries across folders. Type any part of a name or path. Matching is fuzzy and case-insensitive. The best match is selected automatically. With no search, recent and frequently copied entries rank first.
+
+Use Up/Down or Page Up/Page Down to move, then press Enter. Passwords copy their first line; authenticators copy the current TOTP code. A successful copy exits passm. Failed decryption or clipboard access keeps it open. Merely selecting an entry does not decrypt it or update usage history.
+
+`Ctrl+S` switches between smart and alphabetical order. `Ctrl+O` opens the selected full name. `F1` shows keyboard help. Escape clears a nonempty query before leaving the current view.
+
+The clipboard is not cleared after a timeout. Replace its contents when you no longer need the secret. Keeping a password and its authenticator in the same store is convenient, but a compromise of the unlocked store can expose both factors; keep high-value second factors on a separate device if that distinction matters.
+
+## Browse and add
+
+`Ctrl+T` switches between the flat picker and folders. Enter opens a folder; Escape moves to its parent. Folder mode stays inside the current folder while filtering. `Ctrl+A` opens the add menu and prefills the current folder in the new entry path. A slash in a new name creates nested paths, such as `work/example`.
+
+The add menu offers:
+
+- **Password:** enter a masked password.
+- **Generate password:** choose a length and encrypt a random value immediately.
+- **Authenticator:** paste an `otpauth://totp/` setup URI. The field is masked.
+- **Encrypted file:** enter a source file path. The source remains unchanged.
+- **Clipboard TOTP:** appears when opening Add detects a setup URI on the clipboard. It suggests an entry name from the URI label. Review the suggestion before saving.
+
+Clipboard import is attempted only when opening Add, not during normal search. It can consume a one-shot clipboard offer, just like pasting. If clipboard access is unavailable or times out, paste into the authenticator form instead.
+
+## Manage an entry
+
+Select an entry and press `Ctrl+E`:
+
+- **Copy:** copy and exit, as in the flat picker.
+- **Edit:** leave the terminal UI temporarily for an isolated Vim/Neovim session, then return and reload.
+- **Rename:** change the leaf name without moving folders.
+- **Move:** enter a destination folder. An empty destination means the store's top level.
+- **Export:** choose a new local path for decrypted data. Existing files are not overwritten.
+- **Rotate:** confirm replacement of the first password line with a generated password. Notes below it remain intact. You still have to change the password on the website yourself.
+- **History:** select and confirm a committed revision to recover it.
+
+Actions are type-aware. File entries export rather than copy, and rotation is offered for passwords only. Errors explain whether the operation failed; do not repeat a partially successful save blindly.
+
+## History and Git
+
+Git initialization is optional. History can only recover values that were committed before a change. Private keys needed for older encryption recipients must still be available. `Ctrl+G` opens the store in LazyGit if installed, then returns to passm when it exits. Standard `pass git init` enables a GPG textconv filter, so external Git diffs may display decrypted contents when your key is available. See [store safety](store.md#git-recovery) before opening sensitive diffs.
+
+Git is local history, not a backup by itself. Back up both the encrypted store, including type sidecars, and your private keys through your normal secure backup process.
+
+## Terminal sizes
+
+Wide terminals include a context pane with the selected type, name, and actions. At smaller widths it disappears so the search and list keep their space. The selected-name line and `Ctrl+O` remain available for long or similar names. No secret preview is shown in either layout.
