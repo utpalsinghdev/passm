@@ -77,13 +77,13 @@ The copy flow keeps decrypted text in memory and never previews it. Explicit edi
 
 ## Entry types and mutations
 
-Passwords use standard encrypted `*.gpg` files. passm-created entries also have a non-secret `<entry>.gpg.passm-type` sidecar containing only `password`, `totp`, or `file`. Copy these sidecars with the store to preserve type information. In Git-enabled stores, passm commits sidecar updates separately from the encrypted-entry commit, without including unrelated staged files. History restore keeps the current sidecar type. They contain no password, URI, or file contents and are excluded from the entry list.
+Passwords use standard encrypted `*.gpg` files. passm-created entries also have a non-secret `<entry>.gpg.passm-type` sidecar containing only `password`, `totp`, or `file`. Copy these sidecars with the store to preserve type information. In Git-enabled stores, passm commits sidecar updates separately from the encrypted-entry commit, without including unrelated staged files. History restore keeps the current sidecar type. They contain no password, URI, or file contents and are excluded from the entry list. The picker snapshots types when loading or reloading entries, so typing and selection do not wait on filesystem reads. Copy rechecks the selected entry's type after restoring the terminal.
 
 Existing entries without a sidecar default to passwords. An authenticator added through passm stores its setup URI encrypted; the picker copies a freshly computed code instead of that URI. Imported files retain their bytes, including binary data, and open an export form instead of going to the clipboard.
 
 Mutations validate entry names, reject traversal, hidden components, and symbolic links along store paths, and pass native names as individual command arguments. Insert and rename refuse an existing destination. These preflight checks are not a transactional lock against another program changing the same store concurrently; avoid simultaneous writes from multiple clients.
 
-Writes use `pass insert --multiline`; binary reads use GPG directly so `pass show` formatting cannot alter file contents. Command stderr is not shown because arbitrary tool output may contain secret data. When a command fails, check your key availability, GPG agent, and store permissions outside passm. If terminal pinentry needs a terminal association, set `GPG_TTY` to the output of `tty` before starting passm.
+Writes use `pass insert --multiline`; binary reads use GPG directly so `pass show` formatting cannot alter file contents. Command stderr is not shown because arbitrary tool output may contain secret data. When a command fails, check your key availability, GPG agent, and store permissions outside passm. On interactive Unix launches, passm sets `GPG_TTY` to its current terminal automatically. Password and authenticator copying restore the terminal before decryption, so GPG can show a passphrase prompt instead of blocking the TUI behind it. Ctrl+C cancels the waiting copy; no pick is recorded.
 
 ## Editor and decrypted exports
 

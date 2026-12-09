@@ -18,7 +18,7 @@ enum Action {
     History,
 }
 pub fn actions(s: &mut Cursive, name: &str) {
-    let kind = with_state(s, |a| a.store.kind(name));
+    let kind = with_state(s, |a| a.kind(name));
     let mut menu = SelectView::new();
     if !matches!(kind, EntryKind::File) {
         menu.add_item("Copy      Copy to clipboard and exit", Action::Copy);

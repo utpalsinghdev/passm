@@ -17,7 +17,7 @@ Your private key and passphrase remain managed by GnuPG. Store initialization is
 
 The default view lists all entries across folders. Type any part of a name or path. Matching is fuzzy and case-insensitive. The best match is selected automatically. With no search, recent and frequently copied entries rank first.
 
-Use Up/Down or Page Up/Page Down to move, then press Enter. Passwords copy their first line; authenticators copy the current TOTP code. A successful copy exits passm. Failed decryption or clipboard access keeps it open. Merely selecting an entry does not decrypt it or update usage history.
+Use Up/Down or Page Up/Page Down to move, then press Enter. Passwords copy their first line; authenticators copy the current TOTP code. Copy temporarily restores the terminal while decrypting, showing an unlock status and any GPG passphrase prompt. Press Ctrl+C to cancel a waiting copy and return to your shell. A successful copy exits passm. Failed decryption or clipboard access reopens the picker with your search query intact. Merely selecting an entry does not decrypt it or update usage history.
 
 `Ctrl+S` switches between smart and alphabetical order. `Ctrl+O` opens the selected full name. `F1` shows keyboard help. Escape clears a nonempty query before leaving the current view.
 

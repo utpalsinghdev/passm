@@ -39,8 +39,8 @@ pub fn run(store: Store, history: History) -> ExitCode {
         } else {
             picker::reload(&mut siv);
         }
-        if let Some(error) = external_error.take() {
-            dialog::show(&mut siv, "External tool failed", error);
+        if let Some((title, error)) = external_error.take() {
+            dialog::show(&mut siv, title, error);
         }
         siv.run();
         state = siv
@@ -48,11 +48,18 @@ pub fn run(store: Store, history: History) -> ExitCode {
             .expect("UI state is installed");
         drop(siv);
         let result = match state.pending.take() {
+            Some(ExternalTask::Copy(name)) => match copy::run(&mut state, &name) {
+                Ok(outcome) => return report(outcome),
+                Err(error) => {
+                    external_error = Some(("Could not copy", error));
+                    continue;
+                }
+            },
             Some(ExternalTask::Edit(name)) => crate::editor::edit_entry(&mut state.store, &name),
             Some(ExternalTask::Git) => crate::editor::open_lazygit(state.store.root()),
             None => return report(state.outcome),
         };
-        external_error = result.err();
+        external_error = result.err().map(|error| ("External tool failed", error));
     }
 }
 
