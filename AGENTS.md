@@ -4,7 +4,7 @@ passm is a terminal password manager for the standard Unix `pass` store, written
 
 ### Setup
 
-Install the Rust toolchain with [rustup](https://rustup.rs). Cargo fetches the crates on the first build, so a fresh checkout needs no other setup step. At runtime, passm needs `pass` and GPG on `PATH` and an initialized store (`pass init <gpg-id>`).
+Install the Rust toolchain with [rustup](https://rustup.rs). Cargo fetches the crates on the first build, so a fresh checkout needs no other setup step. The installer handles `pass`, GPG, Git, and Vim dependencies on supported systems. Run `passm` to open an existing store or choose a GPG key for a new one. Create secret keys separately with `gpg --full-generate-key`. Source development needs Rust; installation details are in `docs/installation.md`.
 
 ### Run
 

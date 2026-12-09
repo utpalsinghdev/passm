@@ -2,7 +2,9 @@
 
 # passm
 
-A terminal password manager for the standard Unix `pass` store. Run `cargo run -p passm`, type to find an entry, and press `Enter` to copy its password. The password stays on the clipboard until you copy something else. passm doesn't clear it after a delay the way `pass -c` does.
+A keyboard-first terminal password manager for the standard Unix `pass` store. Run `passm`, type to find an entry, and press `Enter` to copy its password or current authenticator code. Browse folders, manage entries, and recover committed revisions without leaving the application.
+
+The clipboard stays set until you copy something else. passm does not clear it after a delay the way `pass -c` does.
 
 ## Install
 
@@ -24,6 +26,31 @@ Install to another directory:
 curl -fsSL https://raw.githubusercontent.com/utpalsinghdev/passm/main/install.sh | PASSM_INSTALL_DIR=/usr/local/bin sh
 ```
 
-The script checks the download against its SHA-256 checksum and refuses to install when they differ. passm needs `pass` and GnuPG on `PATH` and an initialized store (`pass init <gpg-id>`).
+The script installs missing `pass`, GnuPG, Git, Vim, and download dependencies through your platform's package manager, then checks the release archive against its SHA-256 checksum before installing. Administrator authorization may be required for system packages. Rust is not needed for prebuilt installation.
 
-On Windows, download `passm-<version>-x86_64-pc-windows-msvc.zip` from the [Releases page](https://github.com/utpalsinghdev/passm/releases) and put `passm.exe` on your `PATH`.
+On macOS, missing Homebrew is installed through its official installer. For a new store, create a GPG key with `gpg --full-generate-key`; passm then guides you through choosing it and enabling Git history. Existing stores open without migration. Set `PASSWORD_STORE_DIR` to use a different location.
+
+To build from source explicitly, run `sh install.sh --source` from a downloaded copy of the installer. It handles missing compiler tools and Rust. See [installation details](docs/installation.md) for supported systems and options.
+
+On Windows, use the installer inside WSL for automatic Unix dependency setup. Native Windows archives are available on the [Releases page](https://github.com/utpalsinghdev/passm/releases), but installing the archive alone does not install `pass` or GnuPG.
+
+## Use
+
+| Key | Action |
+| --- | --- |
+| Type, then `Enter` | Search and copy the selected entry; files open an export form |
+| `Ctrl+T` | Switch between the flat picker and folders |
+| `Ctrl+A` | Add a password, generated password, authenticator, or encrypted file |
+| `Ctrl+E` | Edit, rename, move, export, rotate, or restore an entry |
+| `Ctrl+G` | Open the store in LazyGit, if installed |
+| `Ctrl+S` | Switch between smart and alphabetical sorting |
+| `F1` | Open keyboard help |
+| `Esc` | Clear the query, go back, or quit |
+
+Rotation changes the stored password only, not the password on the website. Export writes a decrypted file. Names and types are visible in the picker; secret contents are not previewed.
+
+See [workflows](docs/workflows.md) for setup, navigation, and recovery.
+
+## Develop
+
+Install Rust, then run `cargo run -p passm`. Validate with `cargo build --workspace`, `cargo test --workspace`, `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo fmt --all -- --check`. Installer changes also need `sh -n install.sh`.
