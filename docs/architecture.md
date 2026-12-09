@@ -28,7 +28,7 @@ The flat picker ranks all names with frizbee and saved usage history. Typing or 
 
 Names use the existing reversible filename codec. Control bytes and non-UTF-8 bytes are escaped before display; the native name is decoded only at the storage boundary. Row shortening and full-name wrapping use terminal cells and grapheme boundaries rather than byte lengths. `Ctrl+O` exposes the full name without exposing a secret.
 
-At wide terminal sizes a context pane explains the selected item and available actions. Narrow terminals omit that pane and retain the list, search, full selected name, and keyboard hints. The theme uses terminal-native colours with cyan focus and type distinctions; no animations or periodic repaint loop are needed.
+At wide terminal sizes a context pane explains the selected item and available actions. Narrow terminals omit that pane and retain the list, search, full selected name, and keyboard hints. The theme uses terminal-native colours with cyan focus and type distinctions. All input fields use light text on a dark background, with a cyan cursor instead of reverse-video across the entire focused field. This applies to search, setup and entry forms, including masked fields. No animations or periodic repaint loop are needed.
 
 ## Copy and management
 

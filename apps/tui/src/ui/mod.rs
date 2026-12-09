@@ -16,7 +16,7 @@ mod text;
 
 use crate::history::History;
 use crate::store::Store;
-use cursive::theme::{BaseColor, Color, PaletteColor, Theme};
+use cursive::theme::{BaseColor, Color, ColorStyle, PaletteColor, PaletteStyle, Theme};
 use cursive::Cursive;
 use state::{ExternalTask, Outcome, PickerState};
 use std::process::ExitCode;
@@ -31,6 +31,15 @@ pub fn run(store: Store, history: History) -> ExitCode {
         theme.palette[PaletteColor::HighlightInactive] = Color::Dark(BaseColor::Cyan);
         theme.palette[PaletteColor::HighlightText] = Color::Dark(BaseColor::Black);
         theme.palette[PaletteColor::TitlePrimary] = Color::Light(BaseColor::Cyan);
+        theme.palette[PaletteStyle::EditableText] = ColorStyle::new(
+            Color::Light(BaseColor::White),
+            Color::Dark(BaseColor::Black),
+        )
+        .into();
+        theme.palette[PaletteStyle::EditableTextInactive] =
+            ColorStyle::new(Color::Dark(BaseColor::White), Color::Dark(BaseColor::Black)).into();
+        theme.palette[PaletteStyle::EditableTextCursor] =
+            ColorStyle::new(Color::Dark(BaseColor::Black), Color::Light(BaseColor::Cyan)).into();
         siv.set_theme(theme);
         siv.set_user_data(state);
         picker::show(&mut siv);
