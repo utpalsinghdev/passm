@@ -12,6 +12,7 @@ use cursive::Cursive;
 pub fn show(siv: &mut Cursive) {
     let root = with_state(siv, |a| crate::store::printable_path(a.store.root()));
     let query = EditView::new()
+        .content(with_state(siv, |state| state.query.clone()))
         .on_edit(|s, _, _| refresh(s))
         .on_submit(|s, _| activate(s))
         .with_name("query");
@@ -65,12 +66,15 @@ pub fn show(siv: &mut Cursive) {
     view.set_on_pre_event(Event::CtrlChar('g'), |s| {
         manage::external(s, super::state::ExternalTask::Git)
     });
+    view.set_on_pre_event(Event::CtrlChar('u'), |s| {
+        manage::external(s, super::state::ExternalTask::Update)
+    });
     view.set_on_pre_event(Event::CtrlChar('o'), |s| {
         if let Some(n) = selected(s) {
             dialog::show(s, "Full name", n);
         }
     });
-    view.set_on_pre_event(Event::Key(Key::F1), |s| dialog::show(s, "Keyboard guide", "Type to search ranked entry names. Enter copies the selected password or current TOTP and exits. File entries open an export form.\n\n↑/↓ or PgUp/PgDn move · Ctrl+S smart/A–Z\nCtrl+T switch flat search / folders\nEnter opens a folder · Esc returns to its parent\nCtrl+A add in the current folder\nCtrl+E entry actions · Ctrl+G LazyGit\nCtrl+O full name · Tab change focus\nEsc clears search, goes back, then quits.\n\nContext shows names and types only. Secrets are decrypted only when you request an action.".into()));
+    view.set_on_pre_event(Event::Key(Key::F1), |s| dialog::show(s, "Keyboard guide", "Type to search ranked entry names. Enter copies the selected password or current TOTP and exits. File entries open an export form.\n\n↑/↓ or PgUp/PgDn move · Ctrl+S smart/A–Z\nCtrl+T switch flat search / folders\nEnter opens a folder · Esc returns to its parent\nCtrl+A add in the current folder\nCtrl+E entry actions · Ctrl+G LazyGit\nCtrl+U update passm and exit (restart afterward)\nCtrl+O full name · Tab change focus\nEsc clears search, goes back, then quits.\n\nContext shows names and types only. Secrets are decrypted only when you request an action.".into()));
     view.set_on_pre_event(Event::Key(Key::Esc), back);
     siv.add_fullscreen_layer(view.full_screen());
     siv.focus_name("query").ok();
@@ -80,7 +84,13 @@ pub fn show(siv: &mut Cursive) {
 pub fn reload(s: &mut Cursive) {
     match with_state(s, |a| a.store.entry_names()) {
         Ok(names) => {
-            with_state(s, |a| a.names = names);
+            with_state(s, |state| {
+                state.kinds = names
+                    .iter()
+                    .map(|name| (name.clone(), state.store.kind(name)))
+                    .collect();
+                state.names = names;
+            });
             refresh(s);
         }
         Err(e) => dialog::show(s, "Could not read store", e.to_string()),
@@ -121,6 +131,7 @@ pub fn refresh(s: &mut Cursive) {
         .call_on_name("query", |v: &mut EditView| v.get_content())
         .unwrap_or_default();
     let (rows, status, hints) = with_state(s, |a| {
+        a.query = query.to_string();
         let mut names = a.names.clone();
         if a.folders {
             let prefix = if a.folder.is_empty() {
@@ -172,6 +183,7 @@ pub fn refresh(s: &mut Cursive) {
                     "Ctrl+T all entries",
                     "Ctrl+E actions",
                     "Ctrl+G Git",
+                    "Ctrl+U update",
                     "F1 help",
                 ][..]
             } else {
@@ -184,6 +196,7 @@ pub fn refresh(s: &mut Cursive) {
                     "Ctrl+T folders",
                     "Ctrl+G Git",
                     "Ctrl+S sort",
+                    "Ctrl+U update",
                     "F1 help",
                 ][..]
             },
@@ -195,7 +208,7 @@ pub fn refresh(s: &mut Cursive) {
                 let badge = if name.ends_with('/') {
                     "[dir]"
                 } else {
-                    match a.store.kind(name) {
+                    match a.kind(name) {
                         EntryKind::Password => "[pass]",
                         EntryKind::Totp => "[otp]",
                         EntryKind::File => "[file]",
@@ -225,12 +238,8 @@ pub fn refresh(s: &mut Cursive) {
 fn context(s: &mut Cursive, name: Option<&str>) {
     let primary = match name {
         Some(n) if n.ends_with('/') => "Enter open folder",
-        Some(n) if with_state(s, |a| matches!(a.store.kind(n), EntryKind::File)) => {
-            "Enter export file"
-        }
-        Some(n) if with_state(s, |a| matches!(a.store.kind(n), EntryKind::Totp)) => {
-            "Enter copy code"
-        }
+        Some(n) if with_state(s, |a| matches!(a.kind(n), EntryKind::File)) => "Enter export file",
+        Some(n) if with_state(s, |a| matches!(a.kind(n), EntryKind::Totp)) => "Enter copy code",
         _ => "Enter copy",
     };
     s.call_on_name("hints", |v: &mut super::hints::Hints| {
@@ -238,7 +247,7 @@ fn context(s: &mut Cursive, name: Option<&str>) {
     });
 
     let description = name.map(|n| {
-        let kind = if n.ends_with('/') { "Folder" } else { with_state(s, |a| match a.store.kind(n) { EntryKind::Password => "Password", EntryKind::Totp => "Authenticator", EntryKind::File => "Encrypted file" }) };
+        let kind = if n.ends_with('/') { "Folder" } else { with_state(s, |a| match a.kind(n) { EntryKind::Password => "Password", EntryKind::Totp => "Authenticator", EntryKind::File => "Encrypted file" }) };
         format!("{kind}\n\n{n}\n\n{}\n\nCtrl+A  Add entry\nCtrl+E  Entry actions\nCtrl+G  Git history\nF1      Keyboard guide", if n.ends_with('/') { "Enter to browse this folder." } else { "Enter to copy or export.\nSecrets stay hidden here." })
     }).unwrap_or_else(|| "No entry selected.\n\nType a different search or press Ctrl+A to add an entry.".into());
     s.call_on_name("context", |v: &mut TextView| v.set_content(description));

@@ -18,7 +18,7 @@ enum Action {
     History,
 }
 pub fn actions(s: &mut Cursive, name: &str) {
-    let kind = with_state(s, |a| a.store.kind(name));
+    let kind = with_state(s, |a| a.kind(name));
     let mut menu = SelectView::new();
     if !matches!(kind, EntryKind::File) {
         menu.add_item("Copy      Copy to clipboard and exit", Action::Copy);
@@ -62,7 +62,18 @@ fn act(s: &mut Cursive, name: &str, action: Action) {
     let entry = name.to_string();
     match action {
         Action::Copy => super::copy::copy_entry(s, name),
-        Action::Edit => external(s, ExternalTask::Edit(entry)),
+        Action::Edit => layer(
+            s,
+            Dialog::text("Nano opens by default unless you set PASSM_EDITOR, VISUAL or EDITOR.\n\nNano: type normally. Ctrl+O, then Enter saves; Ctrl+X returns. To discard unsaved changes, press Ctrl+X, then N.\n\nVim/Neovim: i starts typing. Esc, :wq, Enter saves and exits; Esc, :q!, Enter discards.\n\nOnly saved changes are encrypted back into your store.")
+                .title("Edit entry")
+                .button("Open editor", move |s| {
+                    s.pop_layer();
+                    external(s, ExternalTask::Edit(entry.clone()));
+                })
+                .button("Cancel", |s| {
+                    s.pop_layer();
+                }),
+        ),
         Action::Export => export(s, name),
         Action::History => history(s, name),
         Action::Rename => prompt(s, "Rename entry", "New name in the same folder:", name.rsplit('/').next().unwrap_or(name), move |s, leaf| {

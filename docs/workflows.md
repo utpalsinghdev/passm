@@ -6,10 +6,12 @@ Run `passm` in an interactive terminal. Set `PASSWORD_STORE_DIR` before launchin
 
 An existing initialized store opens immediately. For a new store:
 
-1. Create a GPG key with `gpg --full-generate-key` if you do not already have one.
-2. Start passm and choose a key in setup, or enter its full fingerprint.
+1. Start passm and choose an existing key in setup, or enter its full fingerprint.
+2. If you need a key, choose **Create GPG key**. The terminal switches to GnuPG’s standard wizard for key type, expiry, identity, and passphrase. Choose a strong passphrase in GnuPG’s pinentry prompt. When the wizard finishes, passm returns to setup with the new key selected; no restart is needed.
 3. Leave Git history enabled if you want local revision recovery.
 4. Choose **Initialize store**.
+
+Canceling or failing key creation returns to setup with the key list refreshed and your previous recipient and Git choice retained. Creating a key does not initialize the store; quitting setup leaves any created key in your GnuPG keyring. Back up your private key securely.
 
 Your private key and passphrase remain managed by GnuPG. Store initialization is a separate choice from installing the application.
 
@@ -17,7 +19,7 @@ Your private key and passphrase remain managed by GnuPG. Store initialization is
 
 The default view lists all entries across folders. Type any part of a name or path. Matching is fuzzy and case-insensitive. The best match is selected automatically. With no search, recent and frequently copied entries rank first.
 
-Use Up/Down or Page Up/Page Down to move, then press Enter. Passwords copy their first line; authenticators copy the current TOTP code. A successful copy exits passm. Failed decryption or clipboard access keeps it open. Merely selecting an entry does not decrypt it or update usage history.
+Use Up/Down or Page Up/Page Down to move, then press Enter. Passwords copy their first line; authenticators copy the current TOTP code. Copy temporarily restores the terminal while decrypting, showing an unlock status and any GPG passphrase prompt. Press Ctrl+C to cancel a waiting copy and return to your shell. A successful copy exits passm. Failed decryption or clipboard access reopens the picker with your search query intact. Merely selecting an entry does not decrypt it or update usage history.
 
 `Ctrl+S` switches between smart and alphabetical order. `Ctrl+O` opens the selected full name. `F1` shows keyboard help. Escape clears a nonempty query before leaving the current view.
 
@@ -42,7 +44,7 @@ Clipboard import is attempted only when opening Add, not during normal search. I
 Select an entry and press `Ctrl+E`:
 
 - **Copy:** copy and exit, as in the flat picker.
-- **Edit:** leave the terminal UI temporarily for an isolated Vim/Neovim session, then return and reload.
+- **Edit:** review the editor controls, then leave the terminal UI for an isolated Nano session by default. Type normally, press Ctrl+O then Enter to save, and Ctrl+X to return and reload. To discard unsaved changes, press Ctrl+X and answer N. Explicit editor settings still select Vim/Neovim; their controls are shown before opening.
 - **Rename:** change the leaf name without moving folders.
 - **Move:** enter a destination folder. An empty destination means the store's top level.
 - **Export:** choose a new local path for decrypted data. Existing files are not overwritten.
@@ -56,6 +58,10 @@ Actions are type-aware. File entries export rather than copy, and rotation is of
 Git initialization is optional. History can only recover values that were committed before a change. Private keys needed for older encryption recipients must still be available. `Ctrl+G` opens the store in LazyGit if installed, then returns to passm when it exits. Standard `pass git init` enables a GPG textconv filter, so external Git diffs may display decrypted contents when your key is available. See [store safety](store.md#git-recovery) before opening sensitive diffs.
 
 Git is local history, not a backup by itself. Back up both the encrypted store, including type sidecars, and your private keys through your normal secure backup process.
+
+## Update passm
+
+`Ctrl+U` leaves the picker, checks the latest stable release and installs it if newer, then exits. Restart passm afterward. Use `passm --check-update` from a shell for a check without installation, or `passm --update` to update directly. This never runs during startup or search. See [installation](installation.md#update-an-installed-release) for requirements and safety behavior.
 
 ## Terminal sizes
 

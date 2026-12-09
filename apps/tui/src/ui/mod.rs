@@ -16,7 +16,7 @@ mod text;
 
 use crate::history::History;
 use crate::store::Store;
-use cursive::theme::{BaseColor, Color, PaletteColor, Theme};
+use cursive::theme::{BaseColor, Color, ColorStyle, PaletteColor, PaletteStyle, Theme};
 use cursive::Cursive;
 use state::{ExternalTask, Outcome, PickerState};
 use std::process::ExitCode;
@@ -31,6 +31,15 @@ pub fn run(store: Store, history: History) -> ExitCode {
         theme.palette[PaletteColor::HighlightInactive] = Color::Dark(BaseColor::Cyan);
         theme.palette[PaletteColor::HighlightText] = Color::Dark(BaseColor::Black);
         theme.palette[PaletteColor::TitlePrimary] = Color::Light(BaseColor::Cyan);
+        theme.palette[PaletteStyle::EditableText] = ColorStyle::new(
+            Color::Light(BaseColor::White),
+            Color::Dark(BaseColor::Black),
+        )
+        .into();
+        theme.palette[PaletteStyle::EditableTextInactive] =
+            ColorStyle::new(Color::Dark(BaseColor::White), Color::Dark(BaseColor::Black)).into();
+        theme.palette[PaletteStyle::EditableTextCursor] =
+            ColorStyle::new(Color::Dark(BaseColor::Black), Color::Light(BaseColor::Cyan)).into();
         siv.set_theme(theme);
         siv.set_user_data(state);
         picker::show(&mut siv);
@@ -39,8 +48,8 @@ pub fn run(store: Store, history: History) -> ExitCode {
         } else {
             picker::reload(&mut siv);
         }
-        if let Some(error) = external_error.take() {
-            dialog::show(&mut siv, "External tool failed", error);
+        if let Some((title, error)) = external_error.take() {
+            dialog::show(&mut siv, title, error);
         }
         siv.run();
         state = siv
@@ -48,11 +57,22 @@ pub fn run(store: Store, history: History) -> ExitCode {
             .expect("UI state is installed");
         drop(siv);
         let result = match state.pending.take() {
+            Some(ExternalTask::Copy(name)) => match copy::run(&mut state, &name) {
+                Ok(outcome) => return report(outcome),
+                Err(error) => {
+                    external_error = Some(("Could not copy", error));
+                    continue;
+                }
+            },
             Some(ExternalTask::Edit(name)) => crate::editor::edit_entry(&mut state.store, &name),
             Some(ExternalTask::Git) => crate::editor::open_lazygit(state.store.root()),
+            Some(ExternalTask::Update) => return crate::update::run(false),
+            Some(ExternalTask::CreateKey) => crate::store::create_secret_key().map(|fingerprint| {
+                state.setup.recipient = fingerprint;
+            }),
             None => return report(state.outcome),
         };
-        external_error = result.err();
+        external_error = result.err().map(|error| ("External tool failed", error));
     }
 }
 

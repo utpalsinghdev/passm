@@ -11,6 +11,8 @@ Installs dependencies, configures PATH, and opens passm in your terminal.
 --ref builds a branch or tag, installing build tools and Rust automatically.
 --source builds main, or the tag selected by --version.
 --no-start skips key setup and launching; --no-path leaves shell files unchanged.
+--update-only requires --version and skips dependencies, PATH changes and startup.
+--verbose shows package-manager and source-build output, hidden on success by default.
 Environment: PASSM_VERSION, PASSM_INSTALL_DIR (default: $HOME/.local/bin).
 Without source options, installs a checksum-verified published release.
 System dependencies and first-time key setup may need interactive authorization.
@@ -61,6 +63,8 @@ configure_path() {
 
 main() {
 source_mode=false
+verbose=false
+update_only=false
 start=true
 update_path=true
 source_ref=
@@ -69,6 +73,8 @@ install_dir=${PASSM_INSTALL_DIR:-"$HOME/.local/bin"}
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --source) source_mode=true; shift ;;
+        --verbose) verbose=true; shift ;;
+        --update-only) update_only=true; start=false; update_path=false; shift ;;
         --no-start) start=false; shift ;;
         --no-path) update_path=false; shift ;;
         --ref|--version|--install-dir)
@@ -91,8 +97,14 @@ if [ -n "$source_ref" ]; then
     case "$source_ref" in -*|*[!a-zA-Z0-9._/-]*) fail "invalid source ref" ;; esac
 fi
 if [ -n "$tag" ]; then
-    case "$tag" in v*) ;; *) tag="v$tag" ;; esac
+    case "$tag" in v*) ;; *) if ! "$update_only"; then tag="v$tag"; fi ;; esac
     case "$tag" in *[!a-zA-Z0-9._-]*) fail "invalid release tag: $tag" ;; esac
+fi
+
+if "$update_only"; then
+    [ -n "$tag" ] && ! "$source_mode" || fail "--update-only requires --version and cannot build from source"
+    start=false
+    update_path=false
 fi
 
 os=$(uname -s)
@@ -114,11 +126,28 @@ if [ "$os" = Linux ] && ! "$source_mode"; then
     fi
 fi
 
+tmp=$(mktemp -d) || fail "could not create temporary directory"
+trap 'rm -rf "$tmp"' 0
+trap 'exit 1' HUP INT TERM
+
+run_logged() {
+    if "$verbose"; then
+        "$@"
+    elif "$@" > "$tmp/output.log" 2>&1; then
+        rm -f "$tmp/output.log"
+    else
+        printf 'passm install: command failed; output follows:\n' >&2
+        cat "$tmp/output.log" >&2
+        rm -f "$tmp/output.log"
+        return 1
+    fi
+}
+
 as_root() {
-    if [ "$(id -u)" -eq 0 ]; then "$@";
+    if [ "$(id -u)" -eq 0 ]; then run_logged "$@";
     elif have sudo; then
-        printf 'passm install: running sudo for system dependencies; any password prompt is from sudo.\n' >&2
-        sudo "$@"
+        sudo -v || fail "administrator authorization failed; no packages were installed"
+        run_logged sudo -n "$@"
     else fail "system dependencies are missing and sudo is unavailable. Run as root or ask an administrator to install them."; fi
 }
 
@@ -128,24 +157,57 @@ install_dependencies() {
         for brew_bin in /opt/homebrew/bin /usr/local/bin; do
             if [ -x "$brew_bin/brew" ]; then PATH="$brew_bin:$PATH"; export PATH; break; fi
         done
-        if ! have brew; then
+        manager=brew;
+    elif have apt-get; then manager=apt;
+    elif have dnf; then manager=dnf;
+    elif have pacman; then manager=pacman;
+    elif have zypper; then manager=zypper;
+    elif have apk; then manager=apk;
+    else fail "no supported package manager found. Install the missing tools manually, then rerun."; fi
+
+    set --
+    for tool in pass gpg git nano curl tar gzip; do
+        if ! have "$tool"; then
+            case "$manager:$tool" in
+                zypper:pass) package=password-store ;;
+                dnf:gpg) package=gnupg2 ;;
+                zypper:gpg) package=gpg2 ;;
+                *:gpg) package=gnupg ;;
+                *) package=$tool ;;
+            esac
+            set -- "$@" "$package"
+        fi
+    done
+    if ! have sha256sum && ! have shasum; then set -- "$@" coreutils; fi
+    if [ "$os" = Linux ] && ! have_ca_bundle; then set -- "$@" ca-certificates; fi
+    if "$source_mode" && [ "$os" = Linux ] && ! have cc; then
+        case "$manager" in
+            apt) set -- "$@" build-essential ;;
+            pacman) set -- "$@" base-devel ;;
+            apk) set -- "$@" build-base ;;
+            *) set -- "$@" gcc gcc-c++ make ;;
+        esac
+    fi
+    if [ "$#" -gt 0 ]; then
+        printf 'passm install: installing missing packages: %s\n' "$*"
+    fi
+    if [ "$os" = Darwin ]; then
+        if [ "$#" -gt 0 ] && ! have brew; then
             printf 'passm install: installing Homebrew with its official installer; it may request administrator authorization.\n' >&2
-            brew_setup=$(mktemp) || fail "could not create a Homebrew installer file"
-            trap 'rm -f "$brew_setup"' 0
-            curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh -o "$brew_setup" || fail "could not download the Homebrew installer"
+            brew_setup="$tmp/homebrew.sh"
+            curl --disable --proto '=https' --proto-redir '=https' --tlsv1.2 --connect-timeout 10 --max-time 120 -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh -o "$brew_setup" || fail "could not download the Homebrew installer"
             if ( : </dev/tty ) 2>/dev/null; then
                 /bin/bash "$brew_setup" </dev/tty || fail "Homebrew installation did not complete; check its output and rerun"
             else
                 NONINTERACTIVE=1 /bin/bash "$brew_setup" || fail "Homebrew installation needs an interactive terminal or preauthorized administrator access"
             fi
             rm -f "$brew_setup"
-            trap - 0
             for brew_bin in /opt/homebrew/bin /usr/local/bin; do
                 if [ -x "$brew_bin/brew" ]; then PATH="$brew_bin:$PATH"; export PATH; break; fi
             done
             have brew || fail "Homebrew installed but brew is unavailable; check its installation output and rerun"
         fi
-        brew install pass gnupg git vim curl coreutils gzip
+        if [ "$#" -gt 0 ]; then run_logged brew install "$@"; fi
         if "$source_mode" && ! xcode-select -p >/dev/null 2>&1; then
             xcode-select --install || true
             printf 'passm install: finish the Command Line Tools dialog; installation will continue automatically.\n'
@@ -156,76 +218,73 @@ install_dependencies() {
                 sleep 5
             done
         fi
-    elif have apt-get; then
-        as_root apt-get update
-        if "$source_mode"; then
-            as_root apt-get install -y pass gnupg git vim curl ca-certificates tar gzip coreutils build-essential
-        else as_root apt-get install -y pass gnupg git vim curl ca-certificates tar gzip coreutils; fi
-    elif have dnf; then
-        if "$source_mode"; then
-            as_root dnf install -y pass gnupg2 git vim-enhanced curl ca-certificates tar gzip coreutils gcc gcc-c++ make
-        else as_root dnf install -y pass gnupg2 git vim-enhanced curl ca-certificates tar gzip coreutils; fi
-    elif have pacman; then
-        if "$source_mode"; then
-            as_root pacman -S --needed --noconfirm pass gnupg git vim curl ca-certificates tar gzip coreutils base-devel
-        else as_root pacman -S --needed --noconfirm pass gnupg git vim curl ca-certificates tar gzip coreutils; fi
-    elif have zypper; then
-        if "$source_mode"; then
-            as_root zypper --non-interactive install password-store gpg2 git vim curl ca-certificates tar gzip coreutils gcc gcc-c++ make
-        else as_root zypper --non-interactive install password-store gpg2 git vim curl ca-certificates tar gzip coreutils; fi
-    elif have apk; then
-        if "$source_mode"; then
-            as_root apk add pass gnupg git vim curl ca-certificates tar gzip coreutils build-base
-        else as_root apk add pass gnupg git vim curl ca-certificates tar gzip coreutils; fi
-    else
-        fail "no supported package manager found. Install pass, GnuPG, Git, Vim, curl, CA certificates and tar manually (plus a C compiler/linker for --source), then rerun."
+    elif [ "$#" -gt 0 ]; then
+        case "$manager" in
+            apt)
+                as_root apt-get update
+                as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends -o Dpkg::Options::=--force-confold "$@" ;;
+            dnf) as_root dnf install -y "$@" ;;
+            pacman) as_root pacman -S --needed --noconfirm "$@" ;;
+            zypper) as_root zypper --non-interactive install "$@" ;;
+            apk) as_root apk add "$@" ;;
+        esac
     fi
 }
 
+have_ca_bundle() {
+    [ -s /etc/ssl/certs/ca-certificates.crt ] ||
+        [ -s /etc/pki/tls/certs/ca-bundle.crt ] || [ -s /etc/ssl/cert.pem ]
+}
+
+if ! "$update_only"; then
 missing=false
-for tool in pass gpg git vim curl tar gzip; do have "$tool" || missing=true; done
+for tool in pass gpg git nano curl tar gzip; do have "$tool" || missing=true; done
 if ! have sha256sum && ! have shasum; then missing=true; fi
+if [ "$os" = Linux ] && ! have_ca_bundle; then missing=true; fi
 if "$source_mode"; then
     have cc || missing=true
     if [ "$os" = Darwin ] && ! xcode-select -p >/dev/null 2>&1; then missing=true; fi
 fi
 if "$missing"; then install_dependencies; fi
-for tool in pass gpg git vim curl tar gzip; do have "$tool" || fail "$tool is still missing after dependency installation; check PATH and package-manager output"; done
+for tool in pass gpg git nano curl tar gzip; do have "$tool" || fail "$tool is still missing after dependency installation; check PATH and package-manager output"; done
+
+fi
+for tool in curl tar gzip; do have "$tool" || fail "$tool is required; install it manually and retry"; done
 
 repo=https://github.com/utpalsinghdev/passm
-tmp=$(mktemp -d) || fail "could not create temporary directory"
-trap 'rm -rf "$tmp"' 0
-trap 'exit 1' HUP INT TERM
 
 if "$source_mode"; then
     have cc || fail "a C compiler/linker is required for the source build"
     if ! have cargo && [ -x "$HOME/.cargo/bin/cargo" ]; then PATH="$HOME/.cargo/bin:$PATH"; export PATH; fi
     if ! have cargo; then
         printf 'passm install: installing Rust with rustup into your user account.\n' >&2
-        curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs -o "$tmp/rustup.sh"
-        sh "$tmp/rustup.sh" -y --profile minimal --default-toolchain stable --no-modify-path
+        curl --disable --proto '=https' --proto-redir '=https' --tlsv1.2 --connect-timeout 10 --max-time 120 -fsSL https://sh.rustup.rs -o "$tmp/rustup.sh"
+        run_logged sh "$tmp/rustup.sh" -y --profile minimal --default-toolchain stable --no-modify-path
         PATH="$HOME/.cargo/bin:$PATH"; export PATH
     fi
     have cargo || fail "Rust installation did not provide cargo on PATH"
-    git clone --depth 1 --branch "${source_ref:-${tag:-main}}" "$repo.git" "$tmp/source"
-    (cd "$tmp/source" && unset CARGO_BUILD_TARGET && cargo build --release --locked -p passm --target-dir "$tmp/build")
+    printf 'passm install: building from source; this can take a few minutes.\n'
+    run_logged git clone --depth 1 --branch "${source_ref:-${tag:-main}}" "$repo.git" "$tmp/source"
+    (cd "$tmp/source" && unset CARGO_BUILD_TARGET && run_logged cargo build --release --locked -p passm --target-dir "$tmp/build")
     binary="$tmp/build/release/passm"
 else
     if have sha256sum; then hasher=sha256sum;
     elif have shasum; then hasher=shasum;
     else fail "install sha256sum (coreutils) or shasum before installing a release"; fi
     if [ -z "$tag" ]; then
-        curl --proto '=https' --tlsv1.2 -fsSL "https://api.github.com/repos/utpalsinghdev/passm/releases/latest" -o "$tmp/release.json" ||
+        printf 'passm install: finding the latest release.\n'
+        curl --disable --proto '=https' --proto-redir '=https' --tlsv1.2 --connect-timeout 10 --max-time 120 -fsSL "https://api.github.com/repos/utpalsinghdev/passm/releases/latest" -o "$tmp/release.json" ||
             fail "could not find a published release. Retry later, specify --version, or explicitly build with --source."
         tag=$(sed -n 's/.*"tag_name" *: *"\([^"]*\)".*/\1/p' "$tmp/release.json" | head -n 1)
         case "$tag" in ''|*[!a-zA-Z0-9._-]*) fail "invalid or missing latest release tag; use --version or --source" ;; esac
     fi
+    printf 'passm install: downloading release %s.\n' "$tag"
     name="passm-$tag-$arch_part-$os_part"
     archive="$name.tar.gz"
     url="$repo/releases/download/$tag/$archive"
-    curl --proto '=https' --tlsv1.2 -fsSL "$url" -o "$tmp/archive" ||
+    curl --disable --proto '=https' --proto-redir '=https' --tlsv1.2 --connect-timeout 10 --max-time 120 -fsSL "$url" -o "$tmp/archive" ||
         fail "could not download $url. Check the release, or explicitly build with --source."
-    curl --proto '=https' --tlsv1.2 -fsSL "$url.sha256" -o "$tmp/checksum" ||
+    curl --disable --proto '=https' --proto-redir '=https' --tlsv1.2 --connect-timeout 10 --max-time 120 -fsSL "$url.sha256" -o "$tmp/checksum" ||
         fail "checksum download failed; refusing to install"
     expected=$(awk 'NR == 1 {print $1}' "$tmp/checksum")
     case "$expected" in ''|*[!0-9a-f]*) fail "malformed SHA-256 checksum; refusing to install" ;; esac

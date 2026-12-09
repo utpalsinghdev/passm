@@ -67,7 +67,9 @@ Install without onboarding or shell startup changes:
 curl -fsSL https://raw.githubusercontent.com/utpalsinghdev/passm/main/install.sh | sh -s -- --no-start --no-path
 ```
 
-The installer uses your platform's package manager for missing `pass`, GnuPG, Git, Vim, and download dependencies. Administrator authorization may be required. On macOS, it installs Homebrew through its official installer if missing.
+The script installs only missing `pass`, GnuPG, Git, Nano, and download dependencies through your platform's package manager, then checks the release archive against its SHA-256 checksum before installing. On Ubuntu/Debian it skips recommended packages. Administrator authorization may be required for system packages. Prebuilt releases are the default and need neither Rust nor compiler tools. Successful package output is hidden; add `--verbose` to see it. Failures show the captured output.
+
+On macOS, missing Homebrew is installed through its official installer. If a new store needs a GPG key, the installer opens GnuPG's identity and passphrase prompts, then starts passm to choose a recipient and enable Git history. Existing stores and keys are preserved. No separate setup commands are needed. Set `PASSWORD_STORE_DIR` to use a different location.
 
 To build from source, run `sh install.sh --source` from a downloaded copy of the installer. It handles missing compiler tools and Rust. Alpine and other musl systems require source mode.
 
@@ -76,6 +78,8 @@ On Windows, run the installer inside **WSL** for automatic Unix dependency setup
 See [installation details](docs/installation.md) for supported systems and all options.
 
 </details>
+
+Check for a new stable release with `passm --check-update`, or install it with `passm --update`. Restart passm after updating. Checks run only when requested; see [update details](docs/installation.md#update-an-installed-release).
 
 ## Make yourself at home
 
@@ -90,6 +94,7 @@ Type part of an entry's name, select it, and press `Enter`. A successful passwor
 | `Ctrl+G` | Open the store in LazyGit, if installed |
 | `Ctrl+S` | Switch between smart and alphabetical sorting |
 | `Ctrl+O` | Show the selected entry's full name |
+| `Ctrl+U` | Update to a newer stable release, exit, then restart passm |
 | `F1` | Open keyboard help |
 | `Esc` | Clear the query, go back, or quit |
 
