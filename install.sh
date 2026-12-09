@@ -11,6 +11,7 @@ Installs dependencies, configures PATH, and opens passm in your terminal.
 --ref builds a branch or tag, installing build tools and Rust automatically.
 --source builds main, or the tag selected by --version.
 --no-start skips key setup and launching; --no-path leaves shell files unchanged.
+--update-only requires --version and skips dependencies, PATH changes and startup.
 Environment: PASSM_VERSION, PASSM_INSTALL_DIR (default: $HOME/.local/bin).
 Without source options, installs a checksum-verified published release.
 System dependencies and first-time key setup may need interactive authorization.
@@ -61,6 +62,7 @@ configure_path() {
 
 main() {
 source_mode=false
+update_only=false
 start=true
 update_path=true
 source_ref=
@@ -69,6 +71,7 @@ install_dir=${PASSM_INSTALL_DIR:-"$HOME/.local/bin"}
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --source) source_mode=true; shift ;;
+        --update-only) update_only=true; start=false; update_path=false; shift ;;
         --no-start) start=false; shift ;;
         --no-path) update_path=false; shift ;;
         --ref|--version|--install-dir)
@@ -91,8 +94,14 @@ if [ -n "$source_ref" ]; then
     case "$source_ref" in -*|*[!a-zA-Z0-9._/-]*) fail "invalid source ref" ;; esac
 fi
 if [ -n "$tag" ]; then
-    case "$tag" in v*) ;; *) tag="v$tag" ;; esac
+    case "$tag" in v*) ;; *) if ! "$update_only"; then tag="v$tag"; fi ;; esac
     case "$tag" in *[!a-zA-Z0-9._-]*) fail "invalid release tag: $tag" ;; esac
+fi
+
+if "$update_only"; then
+    [ -n "$tag" ] && ! "$source_mode" || fail "--update-only requires --version and cannot build from source"
+    start=false
+    update_path=false
 fi
 
 os=$(uname -s)
@@ -132,7 +141,7 @@ install_dependencies() {
             printf 'passm install: installing Homebrew with its official installer; it may request administrator authorization.\n' >&2
             brew_setup=$(mktemp) || fail "could not create a Homebrew installer file"
             trap 'rm -f "$brew_setup"' 0
-            curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh -o "$brew_setup" || fail "could not download the Homebrew installer"
+            curl --disable --proto '=https' --proto-redir '=https' --tlsv1.2 --connect-timeout 10 --max-time 120 -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh -o "$brew_setup" || fail "could not download the Homebrew installer"
             if ( : </dev/tty ) 2>/dev/null; then
                 /bin/bash "$brew_setup" </dev/tty || fail "Homebrew installation did not complete; check its output and rerun"
             else
@@ -182,6 +191,7 @@ install_dependencies() {
     fi
 }
 
+if ! "$update_only"; then
 missing=false
 for tool in pass gpg git vim curl tar gzip; do have "$tool" || missing=true; done
 if ! have sha256sum && ! have shasum; then missing=true; fi
@@ -191,6 +201,9 @@ if "$source_mode"; then
 fi
 if "$missing"; then install_dependencies; fi
 for tool in pass gpg git vim curl tar gzip; do have "$tool" || fail "$tool is still missing after dependency installation; check PATH and package-manager output"; done
+
+fi
+for tool in curl tar gzip; do have "$tool" || fail "$tool is required; install it manually and retry"; done
 
 repo=https://github.com/utpalsinghdev/passm
 tmp=$(mktemp -d) || fail "could not create temporary directory"
@@ -202,7 +215,7 @@ if "$source_mode"; then
     if ! have cargo && [ -x "$HOME/.cargo/bin/cargo" ]; then PATH="$HOME/.cargo/bin:$PATH"; export PATH; fi
     if ! have cargo; then
         printf 'passm install: installing Rust with rustup into your user account.\n' >&2
-        curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs -o "$tmp/rustup.sh"
+        curl --disable --proto '=https' --proto-redir '=https' --tlsv1.2 --connect-timeout 10 --max-time 120 -fsSL https://sh.rustup.rs -o "$tmp/rustup.sh"
         sh "$tmp/rustup.sh" -y --profile minimal --default-toolchain stable --no-modify-path
         PATH="$HOME/.cargo/bin:$PATH"; export PATH
     fi
@@ -215,7 +228,7 @@ else
     elif have shasum; then hasher=shasum;
     else fail "install sha256sum (coreutils) or shasum before installing a release"; fi
     if [ -z "$tag" ]; then
-        curl --proto '=https' --tlsv1.2 -fsSL "https://api.github.com/repos/utpalsinghdev/passm/releases/latest" -o "$tmp/release.json" ||
+        curl --disable --proto '=https' --proto-redir '=https' --tlsv1.2 --connect-timeout 10 --max-time 120 -fsSL "https://api.github.com/repos/utpalsinghdev/passm/releases/latest" -o "$tmp/release.json" ||
             fail "could not find a published release. Retry later, specify --version, or explicitly build with --source."
         tag=$(sed -n 's/.*"tag_name" *: *"\([^"]*\)".*/\1/p' "$tmp/release.json" | head -n 1)
         case "$tag" in ''|*[!a-zA-Z0-9._-]*) fail "invalid or missing latest release tag; use --version or --source" ;; esac
@@ -223,9 +236,9 @@ else
     name="passm-$tag-$arch_part-$os_part"
     archive="$name.tar.gz"
     url="$repo/releases/download/$tag/$archive"
-    curl --proto '=https' --tlsv1.2 -fsSL "$url" -o "$tmp/archive" ||
+    curl --disable --proto '=https' --proto-redir '=https' --tlsv1.2 --connect-timeout 10 --max-time 120 -fsSL "$url" -o "$tmp/archive" ||
         fail "could not download $url. Check the release, or explicitly build with --source."
-    curl --proto '=https' --tlsv1.2 -fsSL "$url.sha256" -o "$tmp/checksum" ||
+    curl --disable --proto '=https' --proto-redir '=https' --tlsv1.2 --connect-timeout 10 --max-time 120 -fsSL "$url.sha256" -o "$tmp/checksum" ||
         fail "checksum download failed; refusing to install"
     expected=$(awk 'NR == 1 {print $1}' "$tmp/checksum")
     case "$expected" in ''|*[!0-9a-f]*) fail "malformed SHA-256 checksum; refusing to install" ;; esac

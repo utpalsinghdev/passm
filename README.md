@@ -42,6 +42,8 @@ To build from source explicitly, run `sh install.sh --source` from a downloaded 
 
 On Windows, use the installer inside WSL for automatic Unix dependency setup. Native Windows archives are available on the [Releases page](https://github.com/utpalsinghdev/passm/releases), but installing the archive alone does not install `pass` or GnuPG.
 
+Check for a new stable release with `passm --check-update`, or install it with `passm --update`. Restart passm after updating. Checks run only when requested; see [update details](docs/installation.md#update-an-installed-release).
+
 ## Use
 
 | Key | Action |
@@ -52,6 +54,7 @@ On Windows, use the installer inside WSL for automatic Unix dependency setup. Na
 | `Ctrl+E` | Edit, rename, move, export, rotate, or restore an entry |
 | `Ctrl+G` | Open the store in LazyGit, if installed |
 | `Ctrl+S` | Switch between smart and alphabetical sorting |
+| `Ctrl+U` | Update to a newer stable release, exit, then restart passm |
 | `F1` | Open keyboard help |
 | `Esc` | Clear the query, go back, or quit |
 

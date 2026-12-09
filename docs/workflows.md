@@ -57,6 +57,10 @@ Git initialization is optional. History can only recover values that were commit
 
 Git is local history, not a backup by itself. Back up both the encrypted store, including type sidecars, and your private keys through your normal secure backup process.
 
+## Update passm
+
+`Ctrl+U` leaves the picker, checks the latest stable release and installs it if newer, then exits. Restart passm afterward. Use `passm --check-update` from a shell for a check without installation, or `passm --update` to update directly. This never runs during startup or search. See [installation](installation.md#update-an-installed-release) for requirements and safety behavior.
+
 ## Terminal sizes
 
 Wide terminals include a context pane with the selected type, name, and actions. At smaller widths it disappears so the search and list keep their space. The selected-name line and `Ctrl+O` remain available for long or similar names. No secret preview is shown in either layout.

@@ -57,6 +57,7 @@ pub fn run(store: Store, history: History) -> ExitCode {
             },
             Some(ExternalTask::Edit(name)) => crate::editor::edit_entry(&mut state.store, &name),
             Some(ExternalTask::Git) => crate::editor::open_lazygit(state.store.root()),
+            Some(ExternalTask::Update) => return crate::update::run(false),
             None => return report(state.outcome),
         };
         external_error = result.err().map(|error| ("External tool failed", error));

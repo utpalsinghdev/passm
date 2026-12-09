@@ -24,6 +24,18 @@ sh install.sh --version v0.1.0 --install-dir "$HOME/.local/bin"
 
 For automation, pass `--no-start` to skip key creation and launching, and `--no-path` to leave shell startup files unchanged. These can also be used with the piped command, for example `curl -fsSL https://raw.githubusercontent.com/utpalsinghdev/passm/main/install.sh | sh -s -- --no-start --no-path`.
 
+## Update an installed release
+
+Run `passm --check-update` to check the latest stable GitHub release without changing the executable. Run `passm --update`, or press `Ctrl+U` in the picker, to install it. `passm --help` lists these commands. Startup and search never check for updates automatically.
+
+The check compares semantic versions and refuses drafts, prereleases and downgrades. It contacts only the public GitHub release endpoint; no store names, secrets or usage history are sent. GitHub receives ordinary connection metadata and the passm version in the user agent. Checks require curl and have a 10-second connection timeout and 30-second total timeout.
+
+Updates use the embedded installer with the checked release tag, `--update-only`, and the directory of the running executable. This mode requires an explicit release version, skips dependency installation and shell configuration, never invokes sudo, and requires curl, tar, gzip and a SHA-256 tool already on PATH. Release downloads have a 10-second connection timeout and 120-second total timeout per request. It verifies the checksum before staging a replacement beside the executable and renaming it atomically. Download, checksum and staging/permission failures preserve the existing executable. A checksum and its archive share GitHub's trust boundary; this is not signature verification.
+
+The executable must be named `passm` and its directory must be writable by your user. For a system-managed installation, use your original installation method or ask its administrator to update it. A symlink resolves to its real executable. Source builds can update to a newer prebuilt stable release on supported Linux/macOS targets; musl installations must rebuild from source instead.
+
+The TUI drops its terminal backend before network or installer work. Updates always exit afterward, including on failure; restart passm to use the installed version. Native Windows supports checking only, not self-replacement; use manual release installation or WSL. No updates run unattended unless you explicitly invoke the update command yourself.
+
 ## Build from source
 
 If no release has been published, an asset is unavailable, or your Linux system uses musl, select source mode explicitly:

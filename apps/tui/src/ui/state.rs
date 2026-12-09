@@ -15,6 +15,7 @@ pub enum ExternalTask {
     Copy(String),
     Edit(String),
     Git,
+    Update,
 }
 
 pub struct PickerState {

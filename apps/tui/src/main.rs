@@ -5,6 +5,7 @@ mod search;
 mod secrets;
 mod store;
 mod ui;
+mod update;
 
 use std::process::ExitCode;
 
@@ -14,6 +15,23 @@ use store::Store;
 fn main() -> ExitCode {
     if clipboard::is_holder_process() {
         return clipboard::hold_from_stdin();
+    }
+    let args: Vec<_> = std::env::args_os().skip(1).collect();
+    if !args.is_empty() {
+        if args.len() == 1 {
+            if args[0] == "--check-update" {
+                return update::run(true);
+            }
+            if args[0] == "--update" {
+                return update::run(false);
+            }
+            if args[0] == "--help" || args[0] == "-h" {
+                println!("Usage: passm [--check-update | --update | --help]\n\n--check-update  Check the latest stable GitHub release\n--update        Install a newer stable release and exit\n\nIn the picker: Ctrl+U updates, F1 opens keyboard help.");
+                return ExitCode::SUCCESS;
+            }
+        }
+        eprintln!("passm: unknown arguments; see --help.");
+        return ExitCode::FAILURE;
     }
     #[cfg(unix)]
     configure_gpg_terminal();
