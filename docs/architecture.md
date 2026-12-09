@@ -1,0 +1,48 @@
+# Architecture
+
+passm is one Rust binary in the `apps/tui` Cargo workspace member. It uses Cursive with the crossterm backend, the standard `pass` store, and GPG encryption.
+
+| Area | Responsibility |
+| --- | --- |
+| `main.rs` | Detect the clipboard holder, resolve the store location, load history, start the terminal UI |
+| `store/` | Discover and list entries, preserve native filename encoding, encrypt/decrypt, classify entry types, initialize recipients, inspect and restore Git history |
+| `search/` | Fuzzy match with frizbee and rank by match quality, frequency, and recency |
+| `history.rs` | Persist pick counts and timestamps, never secret contents |
+| `clipboard/` | Native clipboard ownership and explicit authenticator URI import |
+| `secrets/` | Generate random passwords and compute TOTP codes |
+| `editor.rs` | Run an isolated editor session or LazyGit outside the terminal backend |
+| `ui/` | Search, folder browsing, contextual help, setup, entry forms, actions, and outcome feedback |
+
+The UI depends on these areas; storage, search, and clipboard code do not depend on Cursive. Search accepts history records as data and does not perform file I/O.
+
+## Startup and setup
+
+`main` resolves `PASSWORD_STORE_DIR`, falling back to `~/.password-store`. A missing or uninitialized store opens guided setup rather than exiting with a shell command. Setup lists existing GPG secret keys, accepts a full recipient fingerprint, and offers Git initialization. Nothing creates a secret key automatically. Existing stores open without migration.
+
+Listing walks names without decrypting entries. Listing failures are shown explicitly rather than passed off as an empty store. The picker can be reloaded after a successful mutation.
+
+## Search and selection
+
+The flat picker ranks all names with frizbee and saved usage history. Typing or switching sorting refreshes the results and selects the highest-ranked row. Arrow keys and page keys move the selection while the search field remains usable. `Ctrl+T` switches to folder browsing, where Enter descends and Escape returns to the parent. `Ctrl+A` adds within the current folder.
+
+Names use the existing reversible filename codec. Control bytes and non-UTF-8 bytes are escaped before display; the native name is decoded only at the storage boundary. Row shortening and full-name wrapping use terminal cells and grapheme boundaries rather than byte lengths. `Ctrl+O` exposes the full name without exposing a secret.
+
+At wide terminal sizes a context pane explains the selected item and available actions. Narrow terminals omit that pane and retain the list, search, full selected name, and keyboard hints. The theme uses terminal-native colours with cyan focus and type distinctions; no animations or periodic repaint loop are needed.
+
+## Copy and management
+
+Enter on a password decrypts and copies its first line. An authenticator copies its current code. A file opens a decrypted export form instead of copying its bytes. History changes only after a successful clipboard copy, and the picker then exits. A clipboard failure keeps the application open and does not record a pick.
+
+`Ctrl+E` opens entry actions. Add, rename, move, rotation, export, and recovery execute through the store boundary and display failures in the UI. Secret fields are masked. Rotation and recovery require confirmation. The context pane never decrypts an item just because it is selected.
+
+Editor and LazyGit requests leave the Cursive loop and drop its backend before starting the external program. On return, passm rebuilds the interface and reloads names. This avoids two applications simultaneously owning raw mode or the alternate screen.
+
+## Related documentation
+
+- [Workflows and keyboard navigation](workflows.md)
+- [Store format and safety boundaries](store.md)
+- [Clipboard lifetime and import](clipboard.md)
+- [Search and ranking](search-and-ranking.md)
+- [Usage history](history.md)
+- [Installation](../README.md#install)
+- [Releases](release.md)

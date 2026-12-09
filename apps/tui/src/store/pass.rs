@@ -1,82 +1,119 @@
+use std::ffi::OsStr;
 use std::fmt;
-use std::io::Write;
-use std::path::PathBuf;
+use std::path::Path;
 use std::process::{Command, Stdio};
 
 #[derive(Debug)]
-pub struct PassError(pub String);
+pub enum DecryptError {
+    CouldNotRun(String),
+    Failed { name: String, status: String },
+    EmptyPassword(String),
+    NotText(String),
+}
 
-impl fmt::Display for PassError {
+impl fmt::Display for DecryptError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&self.0)
+        match self {
+            DecryptError::CouldNotRun(reason) => {
+                write!(formatter, "Could not run `pass`: {reason}")
+            }
+            DecryptError::Failed { name, status } => write!(
+                formatter,
+                "Could not decrypt {name}: `pass show` exited with {status}.\n\nOpen this entry with `pass show` in a terminal to see why."
+            ),
+            DecryptError::EmptyPassword(name) => {
+                write!(
+                    formatter,
+                    "The first line of {name} is empty, so there is no password to copy."
+                )
+            }
+            DecryptError::NotText(name) => {
+                write!(formatter, "The first line of {name} is not valid text.")
+            }
+        }
     }
 }
 
-impl std::error::Error for PassError {}
-
-pub struct PassCli {
-    program: String,
-    store_dir: PathBuf,
+pub fn show_password(
+    store_root: &Path,
+    name: &str,
+    native_name: &OsStr,
+) -> Result<String, DecryptError> {
+    let output = Command::new("pass")
+        .arg("show")
+        .arg("--")
+        .arg(native_name)
+        .env("PASSWORD_STORE_DIR", store_root)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .output()
+        .map_err(|error| DecryptError::CouldNotRun(error.to_string()))?;
+    if !output.status.success() {
+        return Err(DecryptError::Failed {
+            name: name.to_string(),
+            status: output
+                .status
+                .code()
+                .map_or("a signal".to_string(), |code| format!("status {code}")),
+        });
+    }
+    first_line(&output.stdout, name)
 }
 
-impl PassCli {
-    pub fn new(store_dir: PathBuf) -> Self {
-        let program = std::env::var("PASSM_PASS_BIN").unwrap_or_else(|_| "pass".to_string());
-        Self { program, store_dir }
+fn first_line(stdout: &[u8], name: &str) -> Result<String, DecryptError> {
+    let line = stdout
+        .split(|byte| *byte == b'\n')
+        .next()
+        .unwrap_or_default();
+    let line = line.strip_suffix(b"\r").unwrap_or(line);
+    if line.is_empty() {
+        return Err(DecryptError::EmptyPassword(name.to_string()));
+    }
+    String::from_utf8(line.to_vec()).map_err(|_| DecryptError::NotText(name.to_string()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn takes_the_first_line_without_its_newline() {
+        assert_eq!(first_line(b"hunter2\nuser: me\n", "a").unwrap(), "hunter2");
+        assert_eq!(first_line(b"hunter2\r\n", "a").unwrap(), "hunter2");
+        assert_eq!(first_line(b"hunter2", "a").unwrap(), "hunter2");
     }
 
-    pub fn show(&self, name: &str) -> Result<Vec<u8>, PassError> {
-        self.run(&["show", "--", name], None)
-    }
-
-    pub fn insert(&self, name: &str, contents: &[u8]) -> Result<(), PassError> {
-        self.run(&["insert", "--multiline", "--force", "--", name], Some(contents))
-            .map(drop)
-    }
-
-    pub fn mv(&self, from: &str, to: &str) -> Result<(), PassError> {
-        self.run(&["mv", "--force", "--", from, to], None).map(drop)
-    }
-
-    pub fn rm(&self, name: &str) -> Result<(), PassError> {
-        self.run(&["rm", "--force", "--", name], None).map(drop)
-    }
-
-    pub fn init(&self, key_id: &str) -> Result<(), PassError> {
-        self.run(&["init", key_id], None).map(drop)
-    }
-
-    pub fn git(&self, args: &[&str]) -> Result<Vec<u8>, PassError> {
-        let mut full = vec!["git"];
-        full.extend_from_slice(args);
-        self.run(&full, None)
-    }
-
-    fn run(&self, args: &[&str], stdin: Option<&[u8]>) -> Result<Vec<u8>, PassError> {
-        let mut child = Command::new(&self.program)
-            .args(args)
-            .env("PASSWORD_STORE_DIR", &self.store_dir)
-            .stdin(if stdin.is_some() { Stdio::piped() } else { Stdio::null() })
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .map_err(|error| PassError(format!("could not run `{}`: {error}", self.program)))?;
-        if let (Some(bytes), Some(mut pipe)) = (stdin, child.stdin.take()) {
-            pipe.write_all(bytes)
-                .map_err(|error| PassError(format!("could not send data to pass: {error}")))?;
+    #[test]
+    fn failure_message_names_the_entry_and_status_only() {
+        let message = DecryptError::Failed {
+            name: "work/github".to_string(),
+            status: "status 2".to_string(),
         }
-        let output = child
-            .wait_with_output()
-            .map_err(|error| PassError(format!("pass did not finish: {error}")))?;
-        if output.status.success() {
-            Ok(output.stdout)
-        } else {
-            let message = String::from_utf8_lossy(&output.stderr).trim().to_string();
-            Err(PassError(if message.is_empty() {
-                format!("pass {} failed", args[0])
-            } else {
-                message
-            }))
+        .to_string();
+        assert!(message.contains("work/github") && message.contains("status 2"));
+    }
+
+    #[test]
+    fn failure_message_never_builds_a_command_from_the_name() {
+        let message = DecryptError::Failed {
+            name: "work/team email; rm -rf ~".to_string(),
+            status: "status 2".to_string(),
         }
+        .to_string();
+        assert!(message.contains("work/team email; rm -rf ~"));
+        assert!(!message.contains("pass show work"));
+    }
+
+    #[test]
+    fn rejects_an_empty_first_line() {
+        assert!(matches!(
+            first_line(b"\nuser: me\n", "a"),
+            Err(DecryptError::EmptyPassword(_))
+        ));
+        assert!(matches!(
+            first_line(b"", "a"),
+            Err(DecryptError::EmptyPassword(_))
+        ));
     }
 }

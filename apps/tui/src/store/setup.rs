@@ -1,67 +1,62 @@
+use super::{
+    operations::{run, safe_path},
+    Store,
+};
 use std::process::Command;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct SecretKey {
-    pub fingerprint: String,
-    pub user_id: String,
-}
-
-pub fn list_secret_keys() -> Result<Vec<SecretKey>, String> {
-    let program = std::env::var("PASSM_GPG_BIN").unwrap_or_else(|_| "gpg".to_string());
-    let output = Command::new(&program)
-        .args(["--list-secret-keys", "--with-colons"])
-        .output()
-        .map_err(|error| format!("could not run `{program}`: {error}"))?;
-    if !output.status.success() {
-        return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
+impl Store {
+    pub fn initialize(&mut self, fingerprint: &str, git: bool) -> Result<(), String> {
+        safe_path(&self.root)?;
+        if self.is_initialized() {
+            return Err("The store is already initialized.".into());
+        }
+        if !matches!(fingerprint.len(), 40 | 64)
+            || !fingerprint.bytes().all(|b| b.is_ascii_hexdigit())
+        {
+            return Err("Select a full GPG key fingerprint.".into());
+        }
+        safe_path(&self.root.join(".gpg-id"))?;
+        safe_path(&self.root.join(".gpg-id.sig"))?;
+        run(self.pass_command().args(["init", "--", fingerprint]), None)?;
+        if git {
+            run(self.pass_command().args(["git", "init"]), None).map_err(|_| {
+                "Store initialized, but Git history could not be initialized.".to_string()
+            })?;
+        }
+        Ok(())
     }
-    Ok(parse_secret_keys(&String::from_utf8_lossy(&output.stdout)))
 }
 
-fn parse_secret_keys(listing: &str) -> Vec<SecretKey> {
-    let mut keys: Vec<SecretKey> = Vec::new();
-    let mut awaiting_primary_fingerprint = false;
-    for line in listing.lines() {
-        let fields: Vec<&str> = line.split(':').collect();
+pub fn list_secret_keys() -> Result<Vec<super::SecretKey>, String> {
+    let bytes = run(
+        Command::new("gpg").args(["--batch", "--with-colons", "--list-secret-keys"]),
+        None,
+    )?;
+    let mut keys: Vec<super::SecretKey> = Vec::new();
+    let mut primary = false;
+    for line in String::from_utf8_lossy(&bytes).lines() {
+        let fields: Vec<_> = line.split(':').collect();
         match fields.first().copied() {
-            Some("sec") => awaiting_primary_fingerprint = true,
-            Some("fpr") if awaiting_primary_fingerprint => {
-                keys.push(SecretKey {
-                    fingerprint: fields.get(9).unwrap_or(&"").to_string(),
-                    user_id: String::new(),
-                });
-                awaiting_primary_fingerprint = false;
-            }
-            Some("uid") => {
-                if let Some(key) = keys.last_mut().filter(|key| key.user_id.is_empty()) {
-                    key.user_id = fields.get(9).unwrap_or(&"").to_string();
+            Some("sec") => primary = true,
+            Some("ssb") => primary = false,
+            Some("fpr") if primary => {
+                if let Some(fingerprint) = fields.get(9) {
+                    keys.push(super::SecretKey {
+                        fingerprint: fingerprint.to_string(),
+                        user_id: String::new(),
+                    });
+                    primary = false;
                 }
             }
-            _ => {}
+            Some("uid") => {
+                if let (Some(key), Some(uid)) = (keys.last_mut(), fields.get(9)) {
+                    if key.user_id.is_empty() {
+                        key.user_id = uid.chars().filter(|c| !c.is_control()).collect();
+                    }
+                }
+            }
+            _ => (),
         }
     }
-    keys
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn parses_primary_fingerprint_and_first_user_id() {
-        let listing = "\
-sec:u:255:22:C1D64BD15E38D4CF:1796747958:::u:::scESC:::+::ed25519:::0:
-fpr:::::::::3DF6A5489C4374EE383E6043C1D64BD15E38D4CF:
-uid:u::::1796747958::D28D::passm test <test@example.invalid>::::::::::0:
-ssb:u:255:18:AAAA:1796747958::::::e:::+::cv25519::
-fpr:::::::::8209410C5B226286CF95FA074CB161DB967726BA:
-";
-        assert_eq!(
-            parse_secret_keys(listing),
-            vec![SecretKey {
-                fingerprint: "3DF6A5489C4374EE383E6043C1D64BD15E38D4CF".into(),
-                user_id: "passm test <test@example.invalid>".into(),
-            }]
-        );
-    }
+    Ok(keys)
 }

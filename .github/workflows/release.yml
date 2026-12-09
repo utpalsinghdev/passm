@@ -1,0 +1,97 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-gnu
+            os: ubuntu-latest
+          - target: aarch64-unknown-linux-gnu
+            os: ubuntu-24.04-arm
+          - target: aarch64-apple-darwin
+            os: macos-latest
+          - target: x86_64-apple-darwin
+            os: macos-latest
+          - target: x86_64-pc-windows-msvc
+            os: windows-latest
+    runs-on: ${{ matrix.os }}
+    env:
+      TAG: ${{ github.ref_name }}
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust
+        shell: bash
+        run: |
+          rustup toolchain install stable --profile minimal --target "$TARGET"
+          rustup default stable
+      - name: Build
+        shell: bash
+        run: cargo build --release --locked -p passm --target "$TARGET"
+      - name: Package
+        shell: bash
+        run: |
+          name="passm-$TAG-$TARGET"
+          mkdir -p "dist/$name"
+          cp README.md "dist/$name/"
+          for license in LICENSE*; do
+            if [ -f "$license" ]; then cp "$license" "dist/$name/"; fi
+          done
+          cd dist
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            cp "../target/$TARGET/release/passm.exe" "$name/"
+            archive="$name.zip"
+            7z a -tzip "$archive" "$name" >/dev/null
+          else
+            cp "../target/$TARGET/release/passm" "$name/"
+            chmod 755 "$name/passm"
+            archive="$name.tar.gz"
+            tar -czf "$archive" "$name"
+          fi
+          if command -v sha256sum >/dev/null 2>&1; then
+            hash=$(sha256sum "$archive" | cut -d ' ' -f 1)
+          else
+            hash=$(shasum -a 256 "$archive" | cut -d ' ' -f 1)
+          fi
+          printf '%s  %s\n' "$hash" "$archive" > "$archive.sha256"
+          cat "$archive.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: passm-${{ matrix.target }}
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
+            dist/*.sha256
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish
+        run: |
+          ls -l dist
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --title "$TAG" --generate-notes --verify-tag
+          fi
