@@ -15,6 +15,8 @@ fn main() -> ExitCode {
     if clipboard::is_holder_process() {
         return clipboard::hold_from_stdin();
     }
+    #[cfg(unix)]
+    configure_gpg_terminal();
     let root = std::env::var_os("PASSWORD_STORE_DIR")
         .filter(|value| !value.is_empty())
         .map(std::path::PathBuf::from)
@@ -29,4 +31,22 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     };
     ui::run(store, History::load(history_path))
+}
+
+#[cfg(unix)]
+fn configure_gpg_terminal() {
+    use std::io::IsTerminal;
+    use std::process::{Command, Stdio};
+
+    if !std::io::stdin().is_terminal() {
+        return;
+    }
+    let Ok(output) = Command::new("tty").stdin(Stdio::inherit()).output() else {
+        return;
+    };
+    if output.status.success() {
+        if let Ok(terminal) = String::from_utf8(output.stdout) {
+            std::env::set_var("GPG_TTY", terminal.trim());
+        }
+    }
 }

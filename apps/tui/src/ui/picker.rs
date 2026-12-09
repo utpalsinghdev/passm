@@ -12,6 +12,7 @@ use cursive::Cursive;
 pub fn show(siv: &mut Cursive) {
     let root = with_state(siv, |a| crate::store::printable_path(a.store.root()));
     let query = EditView::new()
+        .content(with_state(siv, |state| state.query.clone()))
         .on_edit(|s, _, _| refresh(s))
         .on_submit(|s, _| activate(s))
         .with_name("query");
@@ -80,7 +81,13 @@ pub fn show(siv: &mut Cursive) {
 pub fn reload(s: &mut Cursive) {
     match with_state(s, |a| a.store.entry_names()) {
         Ok(names) => {
-            with_state(s, |a| a.names = names);
+            with_state(s, |state| {
+                state.kinds = names
+                    .iter()
+                    .map(|name| (name.clone(), state.store.kind(name)))
+                    .collect();
+                state.names = names;
+            });
             refresh(s);
         }
         Err(e) => dialog::show(s, "Could not read store", e.to_string()),
@@ -121,6 +128,7 @@ pub fn refresh(s: &mut Cursive) {
         .call_on_name("query", |v: &mut EditView| v.get_content())
         .unwrap_or_default();
     let (rows, status, hints) = with_state(s, |a| {
+        a.query = query.to_string();
         let mut names = a.names.clone();
         if a.folders {
             let prefix = if a.folder.is_empty() {
@@ -195,7 +203,7 @@ pub fn refresh(s: &mut Cursive) {
                 let badge = if name.ends_with('/') {
                     "[dir]"
                 } else {
-                    match a.store.kind(name) {
+                    match a.kind(name) {
                         EntryKind::Password => "[pass]",
                         EntryKind::Totp => "[otp]",
                         EntryKind::File => "[file]",
@@ -225,12 +233,8 @@ pub fn refresh(s: &mut Cursive) {
 fn context(s: &mut Cursive, name: Option<&str>) {
     let primary = match name {
         Some(n) if n.ends_with('/') => "Enter open folder",
-        Some(n) if with_state(s, |a| matches!(a.store.kind(n), EntryKind::File)) => {
-            "Enter export file"
-        }
-        Some(n) if with_state(s, |a| matches!(a.store.kind(n), EntryKind::Totp)) => {
-            "Enter copy code"
-        }
+        Some(n) if with_state(s, |a| matches!(a.kind(n), EntryKind::File)) => "Enter export file",
+        Some(n) if with_state(s, |a| matches!(a.kind(n), EntryKind::Totp)) => "Enter copy code",
         _ => "Enter copy",
     };
     s.call_on_name("hints", |v: &mut super::hints::Hints| {
@@ -238,7 +242,7 @@ fn context(s: &mut Cursive, name: Option<&str>) {
     });
 
     let description = name.map(|n| {
-        let kind = if n.ends_with('/') { "Folder" } else { with_state(s, |a| match a.store.kind(n) { EntryKind::Password => "Password", EntryKind::Totp => "Authenticator", EntryKind::File => "Encrypted file" }) };
+        let kind = if n.ends_with('/') { "Folder" } else { with_state(s, |a| match a.kind(n) { EntryKind::Password => "Password", EntryKind::Totp => "Authenticator", EntryKind::File => "Encrypted file" }) };
         format!("{kind}\n\n{n}\n\n{}\n\nCtrl+A  Add entry\nCtrl+E  Entry actions\nCtrl+G  Git history\nF1      Keyboard guide", if n.ends_with('/') { "Enter to browse this folder." } else { "Enter to copy or export.\nSecrets stay hidden here." })
     }).unwrap_or_else(|| "No entry selected.\n\nType a different search or press Ctrl+A to add an entry.".into());
     s.call_on_name("context", |v: &mut TextView| v.set_content(description));

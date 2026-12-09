@@ -19,7 +19,7 @@ The UI depends on these areas; storage, search, and clipboard code do not depend
 
 `main` resolves `PASSWORD_STORE_DIR`, falling back to `~/.password-store`. A missing or uninitialized store opens guided setup rather than exiting with a shell command. Setup lists existing GPG secret keys, accepts a full recipient fingerprint, and offers Git initialization. Nothing creates a secret key automatically. Existing stores open without migration.
 
-Listing walks names without decrypting entries. Listing failures are shown explicitly rather than passed off as an empty store. The picker can be reloaded after a successful mutation.
+Listing walks names without decrypting entries. Listing failures are shown explicitly rather than passed off as an empty store. The picker reloads names and non-secret type sidecars together after a successful mutation. Search and selection use that in-memory snapshot rather than rereading type files on every keystroke.
 
 ## Search and selection
 
@@ -31,11 +31,11 @@ At wide terminal sizes a context pane explains the selected item and available a
 
 ## Copy and management
 
-Enter on a password decrypts and copies its first line. An authenticator copies its current code. A file opens a decrypted export form instead of copying its bytes. History changes only after a successful clipboard copy, and the picker then exits. A clipboard failure keeps the application open and does not record a pick.
+Enter on a password decrypts and copies its first line. An authenticator copies its current code. A file opens a decrypted export form instead of copying its bytes. History changes only after a successful clipboard copy, and the picker then exits. A clipboard failure restores the picker with the search query intact and does not record a pick.
 
 `Ctrl+E` opens entry actions. Add, rename, move, rotation, export, and recovery execute through the store boundary and display failures in the UI. Secret fields are masked. Rotation and recovery require confirmation. The context pane never decrypts an item just because it is selected.
 
-Editor and LazyGit requests leave the Cursive loop and drop its backend before starting the external program. On return, passm rebuilds the interface and reloads names. This avoids two applications simultaneously owning raw mode or the alternate screen.
+Copy, editor, and LazyGit requests leave the Cursive loop and drop its backend before starting the external program. Copy displays an unlock status in the restored terminal before invoking GPG, so terminal pinentry does not compete with Cursive for raw mode. Ctrl+C cancels a waiting copy without leaving the terminal in raw mode. On Unix, startup associates GPG with the current terminal before any UI or clipboard threads start. On return, passm rebuilds the interface and reloads names. This avoids two applications simultaneously owning raw mode or the alternate screen.
 
 ## Related documentation
 
