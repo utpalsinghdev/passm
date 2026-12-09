@@ -66,12 +66,15 @@ pub fn show(siv: &mut Cursive) {
     view.set_on_pre_event(Event::CtrlChar('g'), |s| {
         manage::external(s, super::state::ExternalTask::Git)
     });
+    view.set_on_pre_event(Event::CtrlChar('u'), |s| {
+        manage::external(s, super::state::ExternalTask::Update)
+    });
     view.set_on_pre_event(Event::CtrlChar('o'), |s| {
         if let Some(n) = selected(s) {
             dialog::show(s, "Full name", n);
         }
     });
-    view.set_on_pre_event(Event::Key(Key::F1), |s| dialog::show(s, "Keyboard guide", "Type to search ranked entry names. Enter copies the selected password or current TOTP and exits. File entries open an export form.\n\n↑/↓ or PgUp/PgDn move · Ctrl+S smart/A–Z\nCtrl+T switch flat search / folders\nEnter opens a folder · Esc returns to its parent\nCtrl+A add in the current folder\nCtrl+E entry actions · Ctrl+G LazyGit\nCtrl+O full name · Tab change focus\nEsc clears search, goes back, then quits.\n\nContext shows names and types only. Secrets are decrypted only when you request an action.".into()));
+    view.set_on_pre_event(Event::Key(Key::F1), |s| dialog::show(s, "Keyboard guide", "Type to search ranked entry names. Enter copies the selected password or current TOTP and exits. File entries open an export form.\n\n↑/↓ or PgUp/PgDn move · Ctrl+S smart/A–Z\nCtrl+T switch flat search / folders\nEnter opens a folder · Esc returns to its parent\nCtrl+A add in the current folder\nCtrl+E entry actions · Ctrl+G LazyGit\nCtrl+U update passm and exit (restart afterward)\nCtrl+O full name · Tab change focus\nEsc clears search, goes back, then quits.\n\nContext shows names and types only. Secrets are decrypted only when you request an action.".into()));
     view.set_on_pre_event(Event::Key(Key::Esc), back);
     siv.add_fullscreen_layer(view.full_screen());
     siv.focus_name("query").ok();
@@ -180,6 +183,7 @@ pub fn refresh(s: &mut Cursive) {
                     "Ctrl+T all entries",
                     "Ctrl+E actions",
                     "Ctrl+G Git",
+                    "Ctrl+U update",
                     "F1 help",
                 ][..]
             } else {
@@ -192,6 +196,7 @@ pub fn refresh(s: &mut Cursive) {
                     "Ctrl+T folders",
                     "Ctrl+G Git",
                     "Ctrl+S sort",
+                    "Ctrl+U update",
                     "F1 help",
                 ][..]
             },

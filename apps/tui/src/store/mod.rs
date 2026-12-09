@@ -5,7 +5,7 @@ mod operations;
 mod pass;
 mod revisions;
 mod setup;
-pub use setup::list_secret_keys;
+pub use setup::{create_secret_key, list_secret_keys};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EntryKind {

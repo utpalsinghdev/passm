@@ -15,9 +15,11 @@ A directory is a usable store only when it contains a `.gpg-id` file. That is ho
 
 ## When no store is found
 
-If the directory does not exist or has no `.gpg-id`, passm opens guided setup. Choose an existing secret key, or enter a full GPG fingerprint, and choose whether to initialize Git history. Initialization uses `pass init`; it does not generate a key or replace an initialized store's recipients. Canceling setup does not create a store.
+If the directory does not exist or has no `.gpg-id`, passm opens guided setup. Choose an existing secret key, create one with **Create GPG key**, or enter a full GPG fingerprint, and choose whether to initialize Git history. Initialization uses `pass init`; it does not generate a key or replace an initialized store's recipients. Canceling setup does not create a store.
 
-Create a new secret key outside passm with `gpg --full-generate-key` if none is available. Keep a secure backup of that key. The installer can provide GnuPG, but cannot choose your key identity or passphrase for you.
+The **Create GPG key** action drops the terminal UI before running `gpg --no-batch --pinentry-mode ask --full-generate-key` with inherited terminal input and output. GnuPG collects identity and delegates passphrase entry to pinentry; passm never reads the passphrase or supplies it through arguments, environment, or logs. When available, the current terminal from `tty` is supplied as `GPG_TTY` for terminal pinentry. The wizard uses your GnuPG configuration and lets you choose key type, expiry, and protection; passm does not request an unprotected key.
+
+On Unix, passm handles Ctrl+C while the wizard runs so GnuPG can cancel without terminating passm. After the wizard exits, setup reloads secret keys and selects the newly added primary fingerprint on success. Cancellation or failure shows a message and retains the prior setup choices. No existing keys or recipients are changed by this action, and store initialization remains explicit. A created key remains in the keyring even if you quit setup afterward. Keep a secure backup of that key.
 
 `Store::discover` remains a read-only discovery API. Interactive startup resolves the location and constructs `Store::at` so it can present setup before a usable store exists.
 
@@ -87,7 +89,7 @@ Writes use `pass insert --multiline`; binary reads use GPG directly so `pass sho
 
 ## Editor and decrypted exports
 
-The clean editor supports `vim`, `vi`, or `nvim`, selected through `PASSM_EDITOR`, then `VISUAL`, then `EDITOR`. The value must be an executable path without arguments. Plugins, user configuration, swap files, backups, persistent undo, modelines, and editor history are disabled. Plaintext is placed in a private temporary directory, using `/dev/shm` on Linux when available. The draft file is owner-only on Unix and removed when the session ends normally. It is not a guarantee against swap, filesystem snapshots, a hostile process running as your user, or abrupt power loss on disk-backed temporary storage.
+The clean editor defaults to Nano. Explicit choices of `nano`, `vim`, `vi`, or `nvim` are selected through `PASSM_EDITOR`, then `VISUAL`, then `EDITOR`. The value must be an executable path without arguments. Nano ignores rcfiles and runs in restricted mode, without file browsing, shell commands, suspension, backups, or history files. It preserves existing line endings and does not add a final newline. Vim/Neovim disable plugins, user configuration, swap files, backups, persistent undo, modelines, and editor history. Plaintext is placed in a private temporary directory, using `/dev/shm` on Linux when available. The draft file is owner-only on Unix and removed when the session ends normally. It is not a guarantee against swap, filesystem snapshots, a hostile process running as your user, or abrupt power loss on disk-backed temporary storage.
 
 Export is explicitly decrypted. It creates a new destination with owner-only permissions on Unix and refuses to overwrite an existing path. An imported source file is not removed or encrypted in place; remove it yourself if that is what you need.
 
