@@ -44,7 +44,7 @@ Clipboard import is attempted only when opening Add, not during normal search. I
 Select an entry and press `Ctrl+E`:
 
 - **Copy:** copy and exit, as in the flat picker.
-- **Edit:** leave the terminal UI temporarily for an isolated Vim/Neovim session, then return and reload.
+- **Edit:** review the editor controls, then leave the terminal UI for an isolated Nano session by default. Type normally, press Ctrl+O then Enter to save, and Ctrl+X to return and reload. To discard unsaved changes, press Ctrl+X and answer N. Explicit editor settings still select Vim/Neovim; their controls are shown before opening.
 - **Rename:** change the leaf name without moving folders.
 - **Move:** enter a destination folder. An empty destination means the store's top level.
 - **Export:** choose a new local path for decrypted data. Existing files are not overwritten.

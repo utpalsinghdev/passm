@@ -26,7 +26,7 @@ Install to another directory:
 curl -fsSL https://raw.githubusercontent.com/utpalsinghdev/passm/main/install.sh | PASSM_INSTALL_DIR=/usr/local/bin sh
 ```
 
-The script installs only missing `pass`, GnuPG, Git, Vim, and download dependencies through your platform's package manager, then checks the release archive against its SHA-256 checksum before installing. On Ubuntu/Debian it skips recommended packages. Administrator authorization may be required for system packages. Prebuilt releases are the default and need neither Rust nor compiler tools. Successful package output is hidden; add `--verbose` to see it. Failures show the captured output.
+The script installs only missing `pass`, GnuPG, Git, Nano, and download dependencies through your platform's package manager, then checks the release archive against its SHA-256 checksum before installing. On Ubuntu/Debian it skips recommended packages. Administrator authorization may be required for system packages. Prebuilt releases are the default and need neither Rust nor compiler tools. Successful package output is hidden; add `--verbose` to see it. Failures show the captured output.
 
 On macOS, missing Homebrew is installed through its official installer. If a new store needs a GPG key, the installer opens GnuPG's identity and passphrase prompts, then starts passm to choose a recipient and enable Git history. Existing stores and keys are preserved. No separate setup commands are needed. Set `PASSWORD_STORE_DIR` to use a different location.
 

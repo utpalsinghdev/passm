@@ -33,27 +33,36 @@ pub fn edit_entry(store: &mut Store, name: &str) -> Result<(), String> {
                 .ok()
                 .filter(|value| !value.trim().is_empty())
         })
-        .unwrap_or_else(|| "vim".into());
+        .unwrap_or_else(|| "nano".into());
     let basename = Path::new(&editor)
         .file_name()
         .and_then(|name| name.to_str())
         .unwrap_or("");
-    if !matches!(basename, "vim" | "nvim" | "vi") {
-        return Err("Set PASSM_EDITOR to the path of vim or nvim, without arguments.".into());
+    if !matches!(basename, "nano" | "vim" | "nvim" | "vi") {
+        return Err("Set PASSM_EDITOR to the path of nano, vim or nvim, without arguments.".into());
     }
     let mut command = Command::new(&editor);
-    command.args(["-u", "NONE", "-n", "-i", "NONE", "--noplugin"]);
-    if basename != "nvim" {
-        command.args(["-U", "NONE", "-N"]);
-    }
-    command.args([
-        "-c",
-        "set nomodeline nobackup nowritebackup noundofile noshelltemp",
-    ]);
-    if basename == "nvim" {
-        command.args(["-c", "set shada="]);
+    if basename == "nano" {
+        command.args([
+            "--ignorercfiles",
+            "--restricted",
+            "--nonewlines",
+            "--noconvert",
+        ]);
     } else {
-        command.args(["-c", "set viminfo="]);
+        command.args(["-u", "NONE", "-n", "-i", "NONE", "--noplugin"]);
+        if basename != "nvim" {
+            command.args(["-U", "NONE", "-N"]);
+        }
+        command.args([
+            "-c",
+            "set nomodeline nobackup nowritebackup noundofile noshelltemp",
+        ]);
+        if basename == "nvim" {
+            command.args(["-c", "set shada="]);
+        } else {
+            command.args(["-c", "set viminfo="]);
+        }
     }
     let status = command
         .arg("--")

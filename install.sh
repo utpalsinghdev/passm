@@ -166,14 +166,13 @@ install_dependencies() {
     else fail "no supported package manager found. Install the missing tools manually, then rerun."; fi
 
     set --
-    for tool in pass gpg git vim curl tar gzip; do
+    for tool in pass gpg git nano curl tar gzip; do
         if ! have "$tool"; then
             case "$manager:$tool" in
                 zypper:pass) package=password-store ;;
                 dnf:gpg) package=gnupg2 ;;
                 zypper:gpg) package=gpg2 ;;
                 *:gpg) package=gnupg ;;
-                dnf:vim) package=vim-enhanced ;;
                 *) package=$tool ;;
             esac
             set -- "$@" "$package"
@@ -239,7 +238,7 @@ have_ca_bundle() {
 
 if ! "$update_only"; then
 missing=false
-for tool in pass gpg git vim curl tar gzip; do have "$tool" || missing=true; done
+for tool in pass gpg git nano curl tar gzip; do have "$tool" || missing=true; done
 if ! have sha256sum && ! have shasum; then missing=true; fi
 if [ "$os" = Linux ] && ! have_ca_bundle; then missing=true; fi
 if "$source_mode"; then
@@ -247,7 +246,7 @@ if "$source_mode"; then
     if [ "$os" = Darwin ] && ! xcode-select -p >/dev/null 2>&1; then missing=true; fi
 fi
 if "$missing"; then install_dependencies; fi
-for tool in pass gpg git vim curl tar gzip; do have "$tool" || fail "$tool is still missing after dependency installation; check PATH and package-manager output"; done
+for tool in pass gpg git nano curl tar gzip; do have "$tool" || fail "$tool is still missing after dependency installation; check PATH and package-manager output"; done
 
 fi
 for tool in curl tar gzip; do have "$tool" || fail "$tool is required; install it manually and retry"; done
