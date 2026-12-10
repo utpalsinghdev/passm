@@ -130,3 +130,11 @@ cargo fmt --all -- --check
 ```
 
 Installer changes also need `sh -n install.sh`. See [releases](docs/release.md) for the release process.
+
+## Contributing
+
+Bug reports, feature ideas, and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for how to build, test, report issues, and pick one up.
+
+## License
+
+passm is released under the [MIT License](LICENSE).
